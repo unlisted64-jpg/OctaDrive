@@ -1,19 +1,24 @@
-# OctaDrive
+# OctaDrive · Beta
 
-An independent, offline dashboard prototype for UK MG drivers. Open [garage.html](garage.html) in a browser. No installation or account is needed.
+OctaDrive puts your MG vehicles on one Home Assistant dashboard. Each driver signs in with their own MG iSMART account and chooses who can see their car. Sharing a battery reading doesn’t give anyone a key.
 
-Switch between a black 2023 MG4 Trophy and a black IM6 Launch Edition. Each sample vehicle has its own climate and charging settings. Reloading resets the demo.
+[Install on Home Assistant OS](HOME_ASSISTANT.md) · [Set up shared door access](HOME_ASSISTANT.md#sharing-the-mg4-and-im6)
 
-All readings are simulated. The prototype sends no network requests or vehicle commands. Live support for either trim remains unverified.
+## Install with HACS
 
-## Planned Home Assistant integration
+**0.3.0b1 is a beta.** Back up Home Assistant first. Use Home Assistant 2026.12 or later with HTTPS.
 
-OctaDrive aims to let drivers sign in through their own Home Assistant instance and discover supported cars. The goal is to keep vehicle history, credentials and automations under each household’s control, with no OctaDrive account or central server.
+In HACS, open **Custom repositories**, add `https://github.com/unlisted64-jpg/OctaDrive` as an **Integration**, then download **OctaDrive (Beta)**. Restart Home Assistant and add OctaDrive under **Devices & services**. The [setup guide](HOME_ASSISTANT.md) explains how to add the bundled dashboard card.
 
-Remote vehicle data and commands would still depend on MG’s iSMART cloud. Home Assistant sign-in and the Android client are planned features.
+## Which connection should I use?
 
-## Development
+- **Direct** connects Home Assistant to MG’s UK/EU service. It can show the last reported charge, range and charging state. Locking and unlocking are optional and require permission from both the owner and MG.
+- **MQTT** reads entities from an existing SAIC gateway. It never sends vehicle commands.
 
-The dashboard uses plain HTML, CSS and JavaScript. To check a change, adjust the temperature and charging state on one vehicle, switch to the other and verify that its settings are unchanged. Switch back to confirm the first car retained its settings.
+There’s no OctaDrive account or hosted backend. Both modes still depend on MG’s cloud.
 
-Keep credentials, vehicle identifiers, location history, third-party packages and private analysis files out of Git.
+## What’s tested?
+
+The first two profiles are the 2023 MG4 Trophy and the IM6 Launch Edition. Tests use simulated responses, so live support for each car is still unconfirmed.
+
+Open [garage.html](garage.html) for the original offline demo. It uses sample cars and resets when you reload. The Home Assistant dashboard uses [octadrive-card.js](custom_components/octadrive/octadrive-card.js) instead.

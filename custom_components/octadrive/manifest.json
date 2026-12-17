@@ -1,0 +1,17 @@
+{
+  "domain": "octadrive",
+  "name": "OctaDrive (Beta)",
+  "codeowners": [
+    "@unlisted64-jpg"
+  ],
+  "config_flow": true,
+  "dependencies": [
+    "http"
+  ],
+  "documentation": "https://github.com/unlisted64-jpg/OctaDrive",
+  "integration_type": "service",
+  "issue_tracker": "https://github.com/unlisted64-jpg/OctaDrive/issues",
+  "iot_class": "cloud_polling",
+  "requirements": ["mg-saic-client==0.11.0"],
+  "version": "0.3.0b1"
+}

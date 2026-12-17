@@ -1,0 +1,44 @@
+{
+  "title": "OctaDrive (Beta)",
+  "config": {
+    "step": {
+      "user": {
+        "title": "OctaDrive beta · Choose a connection",
+        "menu_options": {
+          "direct": "MG iSMART UK / EU · Direct",
+          "mqtt": "Existing SAIC MQTT device"
+        }
+      },
+      "mqtt": {
+        "title": "Connect a vehicle",
+        "description": "Choose the SAIC MQTT entities for one car. Select the Home Assistant accounts allowed to view this car through OctaDrive. This does not restrict access to the original entities.",
+        "data": {
+          "model": "Vehicle",
+          "viewers": "Allowed users",
+          "battery": "Battery charge (SoC, %)",
+          "range": "Electric range",
+          "cabin": "Interior temperature",
+          "charging": "Charging state",
+          "locked": "Doors lock"
+        }
+      },
+      "direct": {
+        "title": "Connect MG iSMART",
+        "description": "The driver signs in with their own MG account. Viewers see readings only until the driver explicitly grants door access in the card. For a guest without their own car choose Shared driver only. Direct access expires on restart or logout.",
+        "data": {
+          "model": "Vehicle label",
+          "owner": "Driver who will sign in",
+          "viewers": "Other allowed viewers"
+        }
+      }
+    },
+    "error": {
+      "invalid_sources": "Select distinct MQTT entities from one device. Use its battery percentage sensor for charge.",
+      "invalid_viewers": "Choose at least one active user."
+    },
+    "abort": {
+      "already_configured": "This driver already has a direct profile or this MQTT device is already linked.",
+      "no_users": "No active personal accounts found."
+    }
+  }
+}
