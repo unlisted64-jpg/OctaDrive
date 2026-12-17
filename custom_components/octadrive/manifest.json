@@ -1,0 +1,15 @@
+{
+  "domain": "octadrive",
+  "name": "OctaDrive",
+  "codeowners": [
+    "@unlisted64-jpg"
+  ],
+  "config_flow": true,
+  "dependencies": [
+    "http"
+  ],
+  "documentation": "https://github.com/unlisted64-jpg/OctaDrive",
+  "integration_type": "service",
+  "iot_class": "local_polling",
+  "version": "0.1.0"
+}

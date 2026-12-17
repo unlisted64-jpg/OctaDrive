@@ -1,0 +1,28 @@
+{
+  "title": "OctaDrive",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect a vehicle",
+        "description": "Choose the SAIC MQTT entities for one car. Select the Home Assistant accounts allowed to view this car through OctaDrive. This does not restrict access to the original entities.",
+        "data": {
+          "model": "Vehicle",
+          "viewers": "Allowed users",
+          "battery": "Battery charge (SoC, %)",
+          "range": "Electric range",
+          "cabin": "Interior temperature",
+          "charging": "Charging state",
+          "locked": "Doors lock"
+        }
+      }
+    },
+    "error": {
+      "invalid_sources": "Select distinct MQTT entities from one device. Use its battery percentage sensor for charge.",
+      "invalid_viewers": "Choose at least one active user."
+    },
+    "abort": {
+      "already_configured": "This vehicle is already configured.",
+      "no_users": "No active personal accounts found."
+    }
+  }
+}
