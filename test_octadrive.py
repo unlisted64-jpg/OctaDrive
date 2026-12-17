@@ -9,13 +9,20 @@ from homeassistant.core import State
 from homeassistant.helpers import entity_registry as er
 
 from custom_components import octadrive as od
+from custom_components.octadrive import direct
 from custom_components.octadrive.config_flow import OctaDriveFlow
 from custom_components.octadrive.vehicle import MODELS, reading
 
 
 def entity(name, device):
-    return NS(id="registry_" + name, entity_id="sensor." + name, platform="mqtt",
-              domain="sensor", device_id=device, disabled=False)
+    return NS(
+        id="registry_" + name,
+        entity_id="sensor." + name,
+        platform="mqtt",
+        domain="sensor",
+        device_id=device,
+        disabled=False,
+    )
 
 
 @pytest.fixture
@@ -23,20 +30,31 @@ def setup(monkeypatch):
     entries = [entity("battery_a", "A"), entity("range_a", "A"), entity("battery_b", "B")]
     index = {key: e for e in entries for key in (e.id, e.entity_id)}
     monkeypatch.setattr(er, "async_get", lambda hass: NS(async_get=index.get))
-    people = [NS(id=name, is_active=True, name=name, system_generated=False)
-              for name in ("first", "second", "other")]
+    people = [
+        NS(id=name, is_active=True, name=name, system_generated=False)
+        for name in ("first", "second", "other")
+    ]
     states = {
-        e.entity_id: State(e.entity_id, val, {"unit_of_measurement": unit,
-                                               "private": "secret_location"})
+        e.entity_id: State(
+            e.entity_id, val, {"unit_of_measurement": unit, "private": "secret_location"}
+        )
         for e, val, unit in zip(entries, ["73", "160.9344", "88"], ["%", "km", "%"])
     }
-    hass = NS(data={}, http=Mock(), states=states, auth=NS(async_get_users=AsyncMock(return_value=people)))
+    hass = NS(
+        data={},
+        http=Mock(),
+        states=states,
+        auth=NS(async_get_users=AsyncMock(return_value=people)),
+    )
     return hass, people, index
 
 
 def profile(i):
-    return {"model": MODELS[i], "viewers": ["first", "second"],
-            "battery": "sensor.battery_" + "ab"[i]}
+    return {
+        "model": MODELS[i],
+        "viewers": ["first", "second"],
+        "battery": "sensor.battery_" + "ab"[i],
+    }
 
 
 async def configure(hass, data):
@@ -44,8 +62,8 @@ async def configure(hass, data):
     flow.hass = hass
     flow.async_set_unique_id = AsyncMock()
     flow._abort_if_unique_id_configured = Mock()
-    form = await flow.async_step_user()
-    return await flow.async_step_user(form["data_schema"](data))
+    form = await flow.async_step_mqtt()
+    return await flow.async_step_mqtt(form["data_schema"](data))
 
 
 @pytest.mark.asyncio
@@ -90,7 +108,7 @@ async def test_garage(setup):
 
 @pytest.mark.asyncio
 async def test_reject_mixed_devices_and_users(setup):
-    hass, people, _ = setup
+    hass, _, _ = setup
     bad = await configure(hass, dict(profile(1), range="sensor.range_a"))
     assert bad["errors"]["base"] == "invalid_sources"
     bad = await configure(hass, dict(profile(0), viewers=[]))
@@ -98,28 +116,284 @@ async def test_reject_mixed_devices_and_users(setup):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("secure,active,system", [
-    (False, True, False), (True, False, False), (True, True, True), (True, None, False)
-])
+@pytest.mark.parametrize(
+    "secure,active,system",
+    [(False, True, False), (True, False, False), (True, True, True), (True, None, False)],
+)
 async def test_reject_insecure_and_unauthorized_requests(secure, active, system):
     user = NS(is_active=active, system_generated=system) if active is not None else None
     req = NS(secure=secure, get={od.KEY_HASS_USER: user}.get)
     assert (await od.GarageView().get(req)).status == 403
 
 
-@pytest.mark.parametrize("key,eid,value,unit,expected", [
-    ("battery", "sensor.a", "nan", "%", None),
-    ("battery", "sensor.a", "101", "%", None),
-    ("battery", "sensor.a", "50", "kWh", None),
-    ("battery", "sensor.a", "0", "%", 0),
-    ("cabin", "sensor.a", "68", "°F", 20),
-    ("range", "sensor.a", "100", "mi", 100),
-    ("charging", "switch.a", "on", None, True),
-    ("locked", "lock.a", "locked", None, True),
-    ("locked", "lock.a", "unavailable", None, None),
-    ("locked", "binary_sensor.a", "on", None, False),
-])
+@pytest.mark.parametrize(
+    "key,eid,value,unit,expected",
+    [
+        ("battery", "sensor.a", "nan", "%", None),
+        ("battery", "sensor.a", "101", "%", None),
+        ("battery", "sensor.a", "50", "kWh", None),
+        ("battery", "sensor.a", "0", "%", 0),
+        ("cabin", "sensor.a", "68", "°F", 20),
+        ("range", "sensor.a", "100", "mi", 100),
+        ("charging", "switch.a", "on", None, True),
+        ("locked", "lock.a", "locked", None, True),
+        ("locked", "lock.a", "unavailable", None, None),
+        ("locked", "binary_sensor.a", "on", None, False),
+    ],
+)
 def test_reading(key, eid, value, unit, expected):
-    assert reading(key, State(eid, value, {
-        "unit_of_measurement": unit, "device_class": "lock"
-    })) == expected
+    assert (
+        reading(key, State(eid, value, {"unit_of_measurement": unit, "device_class": "lock"}))
+        == expected
+    )
+
+
+def request(hass, person, **payload):
+    return NS(
+        secure=True,
+        content_type="application/json",
+        app={od.KEY_HASS: hass},
+        get={od.KEY_HASS_USER: person}.get,
+        json=AsyncMock(return_value=payload),
+    )
+
+
+class FakeMG:
+    def __init__(self, config):
+        self.config = config
+        self.is_logged_in = False
+        self.close = AsyncMock()
+        self.get_vehicle_status_cached = AsyncMock(
+            return_value=NS(
+                basicVehicleStatus={
+                    "extendedData1": 75,
+                    "fuelRangeElec": 1610,
+                    "extendedData2": 0,
+                    "vin": "private",
+                },
+                gpsPosition={"location": "secret"},
+                statusTime=1700000000,
+            )
+        )
+        self.vehicle_list = AsyncMock(
+            return_value=NS(vinList=[NS(vin="example123456", isSubaccount=False)])
+        )
+
+    async def login(self):
+        assert self.config.base_uri.startswith("https://gateway-mg-eu.soimt.com/")
+        assert self.config.password == "synthetic"
+        self.is_logged_in = True
+
+    def logout(self):
+        self.is_logged_in = False
+
+
+@pytest.fixture
+def simulated(setup, monkeypatch):
+    hass, people, _ = setup
+    hass.bus = Mock()
+    hass.async_add_executor_job = AsyncMock(side_effect=lambda ctor, cfg: ctor(cfg))
+    monkeypatch.setattr(direct, "SaicApi", FakeMG)
+    return hass, people
+
+
+LOGIN = {"action": "connect", "email": "driver@example.invalid", "password": "synthetic"}
+
+
+@pytest.mark.asyncio
+async def test_direct_access_and_expiry(simulated):
+    hass, people = simulated
+    await od.async_setup(hass, {})
+    flow = OctaDriveFlow()
+    flow.hass = hass
+    flow.async_set_unique_id = AsyncMock()
+    flow._abort_if_unique_id_configured = Mock()
+    assert (await flow.async_step_user())["menu_options"] == ["direct", "mqtt"]
+    schema = (await flow.async_step_direct())["data_schema"]
+    data = (
+        await flow.async_step_direct(
+            schema({"owner": "first", "viewers": ["second"], "model": MODELS[0]})
+        )
+    )["data"]
+    assert set(data) == {"owner", "model", "viewers"}
+    entry = NS(entry_id="test", data=data, async_on_unload=Mock())
+    await od.async_setup_entry(hass, entry)
+    view = od.GarageView()
+    req = request(hass, people[0], **LOGIN)
+    req.secure = False
+    assert (await view.post(req)).status == 403
+    req.json.assert_not_called()
+    assert (await view.post(request(hass, people[1], **LOGIN))).status == 403
+    req.secure = True
+    assert json.loads((await view.post(req)).body)["status"] == "connected"
+    api = hass.data["octadrive_sessions"]["test"].api
+    assert not api.config.password
+    assert json.loads((await view.get(request(hass, people[2]))).body) == []
+    response = await view.get(request(hass, people[1]))
+    car = json.loads(response.body)[0]
+    assert not car["owner"]
+    assert car["readings"]["battery"]["value"] == 75
+    assert car["readings"]["range"]["value"] == 100
+    assert car["readings"]["charging"]["value"] is False
+    assert all(x not in response.text for x in ("secret", "private", "123456", "synthetic"))
+    api.get_vehicle_status_cached.assert_awaited_once_with("example123456")
+    api.is_logged_in = False
+    car = json.loads((await view.get(req)).body)[0]
+    assert car["connection"] == "disconnected" and not car["readings"]
+    api.close.assert_awaited_once()
+    await od.async_unload_entry(hass, entry)
+
+
+@pytest.mark.asyncio
+async def test_multiple_vehicles_require_selection(simulated, monkeypatch):
+    hass, _ = simulated
+    session = direct.DriverSession(hass)
+
+    def create(config):
+        api = FakeMG(config)
+        api.vehicle_list.return_value.vinList.append(
+            NS(vin="example654321", isSubaccount=False)
+        )
+        return api
+
+    monkeypatch.setattr(direct, "SaicApi", create)
+    assert await session.manage(LOGIN) == "choose"
+    assert session.api is None
+    assert await session.manage(LOGIN) == "wait"
+    session.next_login = 0
+    assert await session.manage(dict(LOGIN, suffix="654321")) == "connected"
+    session.api.get_vehicle_status_cached.assert_awaited_once_with("example654321")
+    assert await session.manage({"action": "disconnect"}) == "disconnected"
+    assert not session.values and session.api is None and session.vin is None
+
+
+@pytest.mark.asyncio
+async def test_failure_discards_session(simulated, monkeypatch):
+    hass, _ = simulated
+    session = direct.DriverSession(hass)
+    monkeypatch.setattr(FakeMG, "login", AsyncMock(side_effect=RuntimeError("private")))
+    assert await session.manage(LOGIN) == "failed"
+    assert session.api is None
+    assert not session.values
+
+
+def test_invalid_cache():
+    raw = {"extendedData1": 255, "extendedData2": 2, "fuelRangeElec": 65535}
+    assert direct.cached_readings(NS(statusTime=1700000000, basicVehicleStatus=raw)) == {}
+    assert (
+        direct.cached_readings(NS(statusTime=None, basicVehicleStatus={"extendedData1": 50}))
+        == {}
+    )
+
+
+@pytest.mark.asyncio
+async def test_client_contract_without_network(setup, monkeypatch, caplog):
+    """Run the installed MG client with a synthetic transport boundary."""
+    import asyncio
+
+    import httpx
+    from saic_ismart_client_ng.net.client import SaicApiClient
+
+    replies = [
+        {"access_token": "synthetic_token_only", "expires_in": 120},
+        {"vinList": [{"vin": "synthetic_vehicle"}]},
+        {"statusTime": 1700000000, "basicVehicleStatus": {"extendedData1": 77}},
+    ]
+    calls = []
+
+    async def send(self, request):
+        calls.append((request.url.scheme, request.url.host, request.url.path))
+        return httpx.Response(200, request=request, json={"code": 0, "data": replies.pop(0)})
+
+    monkeypatch.setattr(SaicApiClient, "send", send)
+    hass, _, _ = setup
+    hass.async_add_executor_job = asyncio.to_thread
+    session = direct.DriverSession(hass)
+    caplog.set_level("DEBUG", logger="saic_ismart_client_ng.api.base")
+    try:
+        assert await session.manage(LOGIN) == "connected", calls
+        assert len(calls) == 3 and all(
+            c[:2] == ("https", "gateway-mg-eu.soimt.com") for c in calls
+        )
+        assert calls[-1][2].endswith("/vehicle/status/cache")
+        assert session.values["battery"]["value"] == 77
+        assert "synthetic_token_only" not in caplog.text
+        assert "synthetic_vehicle" not in caplog.text
+    finally:
+        await session.close()
+
+
+@pytest.mark.asyncio
+async def test_door_grant_and_revocation(simulated):
+    hass, people = simulated
+    await od.async_setup(hass, {})
+    view = od.GarageView()
+    first, second, _ = people
+
+    async def post(person, action, browser=None, **kwargs):
+        req = request(hass, person, action=action, **kwargs)
+        req.get = {
+            od.KEY_HASS_USER: person,
+            od.KEY_HASS_REFRESH_TOKEN_ID: browser or person.id,
+        }.get
+        return json.loads((await view.post(req)).body)
+
+    for i, person in enumerate([first, second]):
+        data = {"owner": person.id, "viewers": [first.id, second.id], "model": MODELS[i]}
+        await od.async_setup_entry(
+            hass, NS(entry_id=person.id, data=data, async_on_unload=Mock())
+        )
+        assert (await post(person, **LOGIN))["status"] == "connected"
+
+    car, driver = hass.data["octadrive_sessions"].values()
+    driver.vin = "other_vehicle"
+    car.api.unlock_vehicle = AsyncMock()
+    driver.api.unlock_vehicle = AsyncMock(return_value=NS(failureType=0))
+    driver.api.lock_vehicle = AsyncMock()
+    req = request(hass, first)
+    req.get = {od.KEY_HASS_USER: first, od.KEY_HASS_REFRESH_TOKEN_ID: first.id}.get
+    profile = json.loads((await view.get(req)).body)[0]
+    grant = {"target": profile["target"], "driver": profile["drivers"][1]["key"]}
+    door = {"target": profile["target"], "door": "unlock"}
+    assert (await post(second, "prepare", **door))["status"] == "denied"
+    assert (await post(second, "grant", **grant))["status"] == "denied"
+    assert (await post(first, "grant", **grant))["status"] == "updated"
+    assert (await post(second, "prepare", browser="different", **door))["status"] == "denied"
+    assert (await post(second, "prepare", target=car.handle, door="start"))[
+        "status"
+    ] == "denied"
+    nonce = (await post(second, "prepare", **door))["nonce"]
+    assert (await post(first, "revoke", **grant))["status"] == "updated"
+    assert (await post(second, "confirm", nonce=nonce, **door))["status"] == "denied"
+    await post(first, "grant", **grant)
+    assert (await post(second, "confirm", nonce=nonce, **door))["status"] == "denied"
+    nonce = (await post(second, "prepare", **door))["nonce"]
+    assert (await post(second, "confirm", nonce=nonce, **door))["status"] == "mg_access"
+    driver.api.unlock_vehicle.assert_not_called()
+    car.next_action = driver.next_action = 0
+    driver.api.vehicle_list.return_value.vinList = [NS(vin=car.vin, isSubaccount=True)]
+    nonce = (await post(second, "prepare", **door))["nonce"]
+    assert (await post(second, "confirm", nonce=nonce, **door))["status"] == "submitted"
+    assert (await post(second, "confirm", nonce=nonce, **door))["status"] == "denied"
+    driver.api.unlock_vehicle.assert_awaited_once_with(car.vin)
+    car.api.unlock_vehicle.assert_not_called()
+    driver.api.lock_vehicle.assert_not_called()
+    await post(first, "disconnect")
+    assert not car.grants and car.handle != door["target"]
+
+
+@pytest.mark.asyncio
+async def test_guest_without_primary_car(simulated, monkeypatch):
+    hass, _ = simulated
+    guest = direct.DriverSession(hass, driver_only=True)
+
+    def create(config):
+        api = FakeMG(config)
+        api.vehicle_list.return_value.vinList[0].isSubaccount = True
+        return api
+
+    monkeypatch.setattr(direct, "SaicApi", create)
+    assert await guest.manage(LOGIN, "browser") == "connected"
+    assert not guest.owner_verified
+    guest.api.get_vehicle_status_cached.assert_not_awaited()
+    await guest.close()
