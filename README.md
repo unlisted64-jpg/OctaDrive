@@ -6,11 +6,11 @@ Switch between a black 2023 MG4 Trophy and a black IM6 Launch Edition. Each samp
 
 All readings are simulated. The prototype sends no network requests or vehicle commands. Live support for either trim remains unverified.
 
-## Planned Home Assistant integration
+## Home Assistant integration preview
 
-OctaDrive aims to let drivers sign in through their own Home Assistant instance and discover supported cars. The goal is to keep vehicle history, credentials and automations under each household’s control, with no OctaDrive account or central server.
+See [Home Assistant OS setup](HOME_ASSISTANT.md) for the read-only integration and dashboard card. The integration maps existing SAIC MQTT entities to vehicles and checks each viewer's access. It runs on your Home Assistant instance without an OctaDrive account.
 
-Remote vehicle data and commands would still depend on MG’s iSMART cloud. Home Assistant sign-in and the Android client are planned features.
+Live readings depend on MG’s iSMART cloud through a separate gateway. The integration does not send commands. The standalone HTML demo is separate from the Home Assistant card. An Android client is planned.
 
 ## Development
 
