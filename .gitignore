@@ -1,8 +1,6 @@
-# Local third-party application packages
-/QuietDrive/
-/QuietDrive.zip
-/QuietDrive-notes.md
-/Export-QuietDrive.ps1
+# Local research and third-party application packages
+/research/
+*.zip
 *.apk
 *.aab
 *.jks
