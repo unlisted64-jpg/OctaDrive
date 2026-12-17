@@ -3,11 +3,31 @@
 import asyncio
 import hashlib
 import secrets
+from dataclasses import dataclass
 from time import monotonic
 
-from .direct import _PRIVATE
+from .direct import PRIVATE_REQUEST
 
 ACTIONS = ("lock", "unlock")
+CONFIRM_SECONDS = 45
+COOLDOWN_SECONDS = 30
+
+
+@dataclass(frozen=True)
+class DoorRequest:
+    vehicle: str
+    action: str
+    nonce: str
+    expires: float
+    grant: str
+
+    def still_allowed(self, target, uid):
+        # Re-granting access must never revive a pending unlock.
+        return (
+            self.vehicle == target.handle
+            and monotonic() < self.expires
+            and target.grants.get(uid) == self.grant
+        )
 
 
 def available(session):
@@ -19,15 +39,20 @@ def personal(actor, browser):
 
 
 def authorized(actor, target, uid, browser):
-    return (personal(actor, browser) and available(target) and target.owner_verified
-            and target.vin and uid in target.grants)
+    return (
+        personal(actor, browser)
+        and available(target)
+        and target.owner_verified
+        and target.vin
+        and uid in target.grants
+    )
 
 
 def viewer_key(target, uid):
     return hashlib.sha256((target.handle + uid).encode()).hexdigest()
 
 
-def controls(car, target, actor, data, uid, browser, users):
+def add_door_controls(car, target, actor, data, uid, browser, users):
     """Expose only labels and opaque handles. Never send VINs or session IDs."""
     if target.driver_only:
         car["driverOnly"] = True
@@ -35,9 +60,13 @@ def controls(car, target, actor, data, uid, browser, users):
         return
     if data["owner"] == uid and personal(target, browser):
         car["drivers"] = [
-            {"key": viewer_key(target, user), "name": users[user],
-             "allowed": user in target.grants}
-            for user in data["viewers"] if user in users
+            {
+                "key": viewer_key(target, user),
+                "name": users[user],
+                "allowed": user in target.grants,
+            }
+            for user in data["viewers"]
+            if user in users
         ]
     if authorized(actor, target, uid, browser):
         car["doors"] = True
@@ -45,12 +74,16 @@ def controls(car, target, actor, data, uid, browser, users):
         car["target"] = target.handle
 
 
-async def action(payload, actor, target, data, uid, browser):
-    """Check local access again after MG I/O and immediately before dispatch."""
+async def handle_door_request(payload, actor, target, data, uid, browser):
     denied = {"status": "denied"}
-    if (not personal(actor, browser) or not available(target)
-            or not target.owner_verified or not target.vin
-            or target.handle != payload.get("target") or uid not in data["viewers"]):
+    if (
+        not personal(actor, browser)
+        or not available(target)
+        or not target.owner_verified
+        or not target.vin
+        or target.handle != payload.get("target")
+        or uid not in data["viewers"]
+    ):
         return denied
     operation = payload.get("action")
     if operation in ("grant", "revoke"):
@@ -69,42 +102,54 @@ async def action(payload, actor, target, data, uid, browser):
         return denied
     if operation == "prepare":
         nonce = secrets.token_urlsafe()
-        actor.challenge = (target.handle, door, nonce, monotonic() + 45, target.grants[uid])
+        actor.challenge = DoorRequest(
+            target.handle, door, nonce, monotonic() + CONFIRM_SECONDS, target.grants[uid]
+        )
         return {"status": "confirm", "nonce": nonce}
 
     challenge, actor.challenge = actor.challenge, None
-    if (operation != "confirm" or not challenge or monotonic() >= challenge[3]
-            or target.grants.get(uid) != challenge[4]
-            or challenge[:3] != (target.handle, door, payload.get("nonce"))):
+    if (
+        operation != "confirm"
+        or not challenge
+        or not challenge.still_allowed(target, uid)
+        or challenge.action != door
+        or challenge.nonce != payload.get("nonce")
+    ):
         return denied
+    return await _send_door_request(challenge, actor, target, uid, browser)
+
+
+async def _send_door_request(challenge, actor, target, uid, browser):
     if actor.busy or target.busy or monotonic() < max(actor.next_action, target.next_action):
         return {"status": "wait"}
     actor.busy = target.busy = True
-    actor.next_action = target.next_action = monotonic() + 30
-    token = _PRIVATE.set(True)
-    api, vin, handle = actor.api, target.vin, target.handle
+    actor.next_action = target.next_action = monotonic() + COOLDOWN_SECONDS
+    token = PRIVATE_REQUEST.set(True)
+    api, vin = actor.api, target.vin
     dispatched = False
     try:
         async with asyncio.timeout(35):
-            # Verify the requesting driver's MG access, including shared status.
             vehicles = (await api.vehicle_list()).vinList
-            if not any(v.vin == vin and v.isSubaccount is (actor is not target)
-                       for v in vehicles):
+            shared = actor is not target
+            if not any(v.vin == vin and v.isSubaccount is shared for v in vehicles):
                 return {"status": "mg_access"}
-            if (actor.api is not api or target.handle != handle or target.vin != vin
-                    or target.grants.get(uid) != challenge[4]
-                    or monotonic() >= challenge[3]
-                    or not authorized(actor, target, uid, browser)):
-                return denied
-            command = api.lock_vehicle if door == "lock" else api.unlock_vehicle
+            # The owner could have revoked access while we waited for MG.
+            if (
+                actor.api is not api
+                or target.vin != vin
+                or not challenge.still_allowed(target, uid)
+                or not authorized(actor, target, uid, browser)
+            ):
+                return {"status": "denied"}
+            command = api.lock_vehicle if challenge.action == "lock" else api.unlock_vehicle
             dispatched = True
             result = await command(vin)
             if result is None or result.failureType not in (None, 0):
                 return {"status": "unknown"}
             return {"status": "submitted"}
-    except Exception:
+    except Exception:  # noqa: BLE001 - never log the raw vehicle response
         # Never retry a door command on an ambiguous response.
         return {"status": "unknown" if dispatched else "unavailable"}
     finally:
-        _PRIVATE.reset(token)
+        PRIVATE_REQUEST.reset(token)
         actor.busy = target.busy = False

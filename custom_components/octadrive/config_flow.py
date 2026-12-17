@@ -6,10 +6,11 @@ except ImportError:
     import voluptuous as vol
 
 from homeassistant import config_entries
-from homeassistant.helpers import entity_registry as er, selector
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import selector
 
-from .vehicle import DOMAIN, FIELDS, MODELS
 from .direct import DRIVER_ONLY
+from .vehicle import DOMAIN, FIELDS, MODELS
 
 
 class OctaDriveFlow(config_entries.ConfigFlow, domain=DOMAIN):
@@ -46,13 +47,19 @@ class OctaDriveFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     title=model, data={"model": model, "owner": owner, "viewers": viewers}
                 )
         return self.async_show_form(
-            step_id="direct", errors=errors, data_schema=vol.Schema({
-                vol.Required("model"): selector.SelectSelector({"options": [*MODELS, DRIVER_ONLY]}),
-                vol.Required("owner"): selector.SelectSelector({"options": options}),
-                vol.Optional("viewers"): selector.SelectSelector(
-                    {"multiple": True, "options": options}
-                ),
-            })
+            step_id="direct",
+            errors=errors,
+            data_schema=vol.Schema(
+                {
+                    vol.Required("model"): selector.SelectSelector(
+                        {"options": [*MODELS, DRIVER_ONLY]}
+                    ),
+                    vol.Required("owner"): selector.SelectSelector({"options": options}),
+                    vol.Optional("viewers"): selector.SelectSelector(
+                        {"multiple": True, "options": options}
+                    ),
+                }
+            ),
         )
 
     async def async_step_mqtt(self, user_input=None):
@@ -69,10 +76,15 @@ class OctaDriveFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 if not user_input.get(key):
                     continue
                 entity = registry.async_get(user_input[key])
-                if (not entity or entity.platform != "mqtt" or entity.disabled
-                        or entity.domain not in domains or not entity.device_id
-                        or entity.id in sources.values()
-                        or (device and device != entity.device_id)):
+                if (
+                    not entity
+                    or entity.platform != "mqtt"
+                    or entity.disabled
+                    or entity.domain not in domains
+                    or not entity.device_id
+                    or entity.id in sources.values()
+                    or (device and device != entity.device_id)
+                ):
                     errors["base"] = "invalid_sources"
                     break
                 device = entity.device_id
@@ -93,22 +105,28 @@ class OctaDriveFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 model = user_input["model"]
                 return self.async_create_entry(
                     title=model,
-                    data={"model": model, "device": device, "sources": sources,
-                          "viewers": viewers},
+                    data={
+                        "model": model,
+                        "device": device,
+                        "sources": sources,
+                        "viewers": viewers,
+                    },
                 )
 
         schema = {
             vol.Required("model"): selector.SelectSelector({"options": list(MODELS)}),
-            vol.Required("viewers"): selector.SelectSelector({
-                "multiple": True,
-                "options": [{"value": uid, "label": name} for uid, name in users.items()],
-            }),
+            vol.Required("viewers"): selector.SelectSelector(
+                {
+                    "multiple": True,
+                    "options": [{"value": uid, "label": name} for uid, name in users.items()],
+                }
+            ),
         }
         for key, domains in FIELDS.items():
             field = vol.Required(key) if key == "battery" else vol.Optional(key)
-            schema[field] = selector.EntitySelector({
-                "filter": [{"integration": "mqtt", "domain": domains}]
-            })
+            schema[field] = selector.EntitySelector(
+                {"filter": [{"integration": "mqtt", "domain": domains}]}
+            )
         return self.async_show_form(
             step_id="mqtt", data_schema=vol.Schema(schema), errors=errors
         )

@@ -51,9 +51,14 @@ def snapshot(data, user_id, resolve, can_read, get_state):
     battery_authorized = False
     for field, uid in data["sources"].items():
         entry = resolve(uid)
-        if (not entry or entry.id != uid or entry.device_id != data["device"]
-                or entry.platform != "mqtt" or entry.domain not in FIELDS[field]
-                or not can_read(entry.entity_id)):
+        if (
+            not entry
+            or entry.id != uid
+            or entry.device_id != data["device"]
+            or entry.platform != "mqtt"
+            or entry.domain not in FIELDS[field]
+            or not can_read(entry.entity_id)
+        ):
             continue
         if field == "battery":
             battery_authorized = True

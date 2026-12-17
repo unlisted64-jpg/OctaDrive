@@ -2,13 +2,16 @@
 
 from homeassistant.auth.permissions.const import POLICY_READ
 from homeassistant.components.http import (
-    KEY_HASS, KEY_HASS_USER, KEY_HASS_REFRESH_TOKEN_ID, HomeAssistantView,
+    KEY_HASS,
+    KEY_HASS_REFRESH_TOKEN_ID,
+    KEY_HASS_USER,
+    HomeAssistantView,
 )
-from homeassistant.helpers import entity_registry as er
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP
+from homeassistant.helpers import entity_registry as er
 
-from .direct import DRIVER_ONLY, Direct
-from .access import action, controls
+from .access import add_door_controls, handle_door_request
+from .direct import DRIVER_ONLY, DriverSession
 from .vehicle import DOMAIN, snapshot
 
 
@@ -21,7 +24,7 @@ async def async_setup(hass, config):
 
 async def async_setup_entry(hass, entry):
     if "owner" in entry.data:
-        session = Direct(hass, entry.data["model"] == DRIVER_ONLY)
+        session = DriverSession(hass, entry.data["model"] == DRIVER_ONLY)
         hass.data["octadrive_sessions"][entry.entry_id] = session
 
         async def stop(event):
@@ -48,11 +51,16 @@ class GarageView(HomeAssistantView):
     max_body_size = 4096
 
     async def post(self, request):
-        """Connect only the current user's own profile. Never log the body."""
+        """Use the signed-in driver as the caller, regardless of the requested car."""
         headers = {"Cache-Control": "private, no-store"}
         user = request.get(KEY_HASS_USER)
-        if (not request.secure or not user or not user.is_active or user.system_generated
-                or request.content_type != "application/json"):
+        if (
+            not request.secure
+            or not user
+            or not user.is_active
+            or user.system_generated
+            or request.content_type != "application/json"
+        ):
             return self.json_message("Access denied", 403, headers=headers)
         hass = request.app[KEY_HASS]
         for key, data in hass.data[DOMAIN].items():
@@ -69,8 +77,14 @@ class GarageView(HomeAssistantView):
             if payload.get("action") not in ("connect", "disconnect"):
                 for target_id, target in hass.data["octadrive_sessions"].items():
                     if target.handle == payload.get("target"):
-                        output = await action(payload, session, target,
-                                              hass.data[DOMAIN][target_id], user.id, browser)
+                        output = await handle_door_request(
+                            payload,
+                            session,
+                            target,
+                            hass.data[DOMAIN][target_id],
+                            user.id,
+                            browser,
+                        )
                         return self.json(output, headers=headers)
                 return self.json_message("Access denied", 403, headers=headers)
             result = await session.manage(payload, browser)
@@ -80,8 +94,7 @@ class GarageView(HomeAssistantView):
     async def get(self, request):
         headers = {"Cache-Control": "private, no-store"}
         user = request.get(KEY_HASS_USER)
-        if (not request.secure or user is None or not user.is_active
-                or user.system_generated):
+        if not request.secure or user is None or not user.is_active or user.system_generated:
             return self.json_message("Access denied", 403, headers=headers)
         hass = request.app[KEY_HASS]
         registry = er.async_get(hass)
@@ -91,12 +104,21 @@ class GarageView(HomeAssistantView):
 
         cars = []
         sessions = hass.data["octadrive_sessions"]
-        actor = next((sessions.get(k) for k, d in hass.data[DOMAIN].items()
-                      if d.get("owner") == user.id), None)
+        actor = next(
+            (
+                sessions.get(k)
+                for k, d in hass.data[DOMAIN].items()
+                if d.get("owner") == user.id
+            ),
+            None,
+        )
         users = {}
         if actor:
-            users = {u.id: u.name or "Unnamed user" for u in await hass.auth.async_get_users()
-                     if u.is_active and not u.system_generated}
+            users = {
+                u.id: u.name or "Unnamed user"
+                for u in await hass.auth.async_get_users()
+                if u.is_active and not u.system_generated
+            }
         for key, data in list(hass.data[DOMAIN].items()):
             if "owner" in data:
                 if user.id in data["viewers"]:
@@ -104,8 +126,15 @@ class GarageView(HomeAssistantView):
                     if session:
                         car = await session.snapshot(data, user.id == data["owner"])
                         if not session.closed:
-                            controls(car, session, actor, data, user.id,
-                                     request.get(KEY_HASS_REFRESH_TOKEN_ID), users)
+                            add_door_controls(
+                                car,
+                                session,
+                                actor,
+                                data,
+                                user.id,
+                                request.get(KEY_HASS_REFRESH_TOKEN_ID),
+                                users,
+                            )
                             cars.append(car)
                 continue
             car = snapshot(data, user.id, registry.async_get, allowed, hass.states.get)

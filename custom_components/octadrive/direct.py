@@ -1,12 +1,12 @@
 """One volatile EU iSMART session per profile. Poll only SAIC's saved status."""
 
 import asyncio
-from contextlib import suppress
-from contextvars import ContextVar
-from datetime import UTC, datetime
 import logging
 import re
 import secrets
+from contextlib import suppress
+from contextvars import ContextVar
+from datetime import UTC, datetime
 from time import monotonic
 
 from saic_ismart_client_ng import SaicApi
@@ -16,17 +16,24 @@ DRIVER_ONLY = "Shared driver only"
 
 # The client can log complete responses, including location, even on errors.
 # Limit suppression to work in this integration's context.
-_PRIVATE = ContextVar("octadrive_private", default=False)
+PRIVATE_REQUEST = ContextVar("octadrive_private", default=False)
 
 
 def _safe_log(record):
-    return not _PRIVATE.get()
+    return not PRIVATE_REQUEST.get()
 
 
-for module in ("saic_ismart_client_ng.api.base", "saic_ismart_client_ng.api.schema",
-               "saic_ismart_client_ng.api.serialization_utils", "saic_ismart_client_ng.net.client",
-               "saic_ismart_client_ng.net.crypto", "saic_ismart_client_ng.crypto_utils",
-               "httpx", "httpcore.http11", "httpcore.connection"):
+for module in (
+    "saic_ismart_client_ng.api.base",
+    "saic_ismart_client_ng.api.schema",
+    "saic_ismart_client_ng.api.serialization_utils",
+    "saic_ismart_client_ng.net.client",
+    "saic_ismart_client_ng.net.crypto",
+    "saic_ismart_client_ng.crypto_utils",
+    "httpx",
+    "httpcore.http11",
+    "httpcore.connection",
+):
     logging.getLogger(module).addFilter(_safe_log)
 
 
@@ -42,7 +49,7 @@ class LoginConfig(SaicApiConfiguration):
         return self.secret
 
 
-def project(response):
+def cached_readings(response):
     """Drop GPS, identifiers and everything except validated cached readings."""
     raw = response.basicVehicleStatus or {}
     stamp = response.statusTime
@@ -50,9 +57,11 @@ def project(response):
         return {}
     updated = datetime.fromtimestamp(stamp, UTC).isoformat()
     values = {}
-    for field, key, limit in (("battery", "extendedData1", 100),
-                              ("charging", "extendedData2", 1),
-                              ("range", "fuelRangeElec", 15000)):
+    for field, key, limit in (
+        ("battery", "extendedData1", 100),
+        ("charging", "extendedData2", 1),
+        ("range", "fuelRangeElec", 15000),
+    ):
         value = raw.get(key)
         if type(value) is not int or not 0 <= value <= limit:
             continue
@@ -64,7 +73,7 @@ def project(response):
     return values
 
 
-class Direct:
+class DriverSession:
     def __init__(self, hass, driver_only=False):
         self.hass = hass
         self.driver_only = driver_only
@@ -114,49 +123,59 @@ class Direct:
             email = payload.get("email")
             password = payload.get("password")
             suffix = payload.get("suffix", "")
-            if (not isinstance(email, str) or len(email) > 254
-                    or not re.fullmatch(r"[^@\s]+@[^@\s]+", email)
-                    or not isinstance(password, str) or not 1 <= len(password) <= 512
-                    or not isinstance(suffix, str) or not re.fullmatch("[A-Za-z0-9]{6}|", suffix)):
+            if (
+                not isinstance(email, str)
+                or len(email) > 254
+                or not re.fullmatch(r"[^@\s]+@[^@\s]+", email)
+                or not isinstance(password, str)
+                or not 1 <= len(password) <= 512
+                or not isinstance(suffix, str)
+                or not re.fullmatch("(?:[A-Za-z0-9]{6})?", suffix)
+            ):
                 return "invalid"
             if monotonic() < self.next_login:
                 return "wait"
             self.next_login = monotonic() + 30
-            token = _PRIVATE.set(True)
-            config = LoginConfig(email, password)
-            try:
-                # Construct the HTTP client off the event loop (loads system CAs).
-                self.api = await self.hass.async_add_executor_job(SaicApi, config)
-                async with asyncio.timeout(30):
-                    await self.api.login()
-                    config.secret = ""
-                    vehicles = (await self.api.vehicle_list()).vinList
-                    self.browser = browser
-                    if self.driver_only:
-                        if not any(v.vin and v.isSubaccount is True for v in vehicles):
-                            return "missing"
-                        self.status = "connected"
-                        return self.status
-                    matches = {v.vin for v in vehicles if v.vin and
-                               v.vin.upper().endswith(suffix.upper())}
-                    if len(matches) != 1:
-                        return "choose" if len(matches) > 1 else "missing"
-                    self.vin = matches.pop()
-                    self.owner_verified = any(v.vin == self.vin and v.isSubaccount is False
-                                              for v in vehicles)
-                    await self._read()
-                    return self.status
-            except Exception:
-                return "failed"
-            finally:
+            return await self._connect(email, password, suffix, browser)
+
+    async def _connect(self, email, password, suffix, browser):
+        token = PRIVATE_REQUEST.set(True)
+        config = LoginConfig(email, password)
+        try:
+            # Construct the HTTP client off the event loop (loads system CAs).
+            self.api = await self.hass.async_add_executor_job(SaicApi, config)
+            async with asyncio.timeout(30):
+                await self.api.login()
                 config.secret = ""
-                _PRIVATE.reset(token)
-                if self.status not in ("connected", "no_data"):
-                    await self._clear()
+                vehicles = (await self.api.vehicle_list()).vinList
+                self.browser = browser
+                if self.driver_only:
+                    if not any(v.vin and v.isSubaccount is True for v in vehicles):
+                        return "missing"
+                    self.status = "connected"
+                    return self.status
+                matches = {
+                    v.vin for v in vehicles if v.vin and v.vin.upper().endswith(suffix.upper())
+                }
+                if len(matches) != 1:
+                    return "choose" if len(matches) > 1 else "missing"
+                self.vin = matches.pop()
+                self.owner_verified = any(
+                    v.vin == self.vin and v.isSubaccount is False for v in vehicles
+                )
+                await self._read()
+                return self.status
+        except Exception:  # noqa: BLE001 - MG errors may include the full account response
+            return "failed"
+        finally:
+            config.secret = ""
+            PRIVATE_REQUEST.reset(token)
+            if self.status not in ("connected", "no_data"):
+                await self._clear()
 
     async def _read(self):
         response = await self.api.get_vehicle_status_cached(self.vin)
-        self.values = project(response)
+        self.values = cached_readings(response)
         self.status = "connected" if self.values else "no_data"
         self.next_check = monotonic() + 600
 
@@ -165,11 +184,11 @@ class Direct:
             if self.api and not self.api.is_logged_in:
                 await self._clear()
             if self.api and self.vin and monotonic() >= self.next_check:
-                token = _PRIVATE.set(True)
+                token = PRIVATE_REQUEST.set(True)
                 try:
                     async with asyncio.timeout(12):
                         await self._read()
-                except Exception:
+                except Exception:  # noqa: BLE001 - MG errors may include the full account response
                     if not self.api.is_logged_in:
                         await self._clear()
                     else:
@@ -177,6 +196,10 @@ class Direct:
                         self.values = {}
                         self.next_check = monotonic() + 600
                 finally:
-                    _PRIVATE.reset(token)
-            return {"model": data["model"], "readings": self.values,
-                    "connection": self.status, "owner": owner}
+                    PRIVATE_REQUEST.reset(token)
+            return {
+                "model": data["model"],
+                "readings": self.values,
+                "connection": self.status,
+                "owner": owner,
+            }
