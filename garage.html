@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en-GB"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OctaDrive · Offline demo</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:480px;background:#0c1014;color:#f1f6fa;font:16px system-ui;padding:24px 18px}header,section,nav,div{display:flex;justify-content:space-between;align-items:center;gap:8px}header{font-weight:650;font-size:21px}small{font-size:12px;color:#9fb1bd}header small{color:#83f1ce;background:#12342c;padding:6px 10px;border-radius:20px}nav{margin:24px 0;background:#181f26;border-radius:16px;padding:4px}button{font:inherit;border:0;color:inherit;background:#233039;border-radius:12px;min-height:46px;padding:0 15px;cursor:pointer}nav button{flex:1;background:none}button[aria-pressed=true]{color:#09251e;background:#8af4d0}h1{margin:0;font-size:30px;letter-spacing:-1px}p{margin:5px 0;color:#adbdc9;font-size:14px}svg{width:100%;display:block;background:radial-gradient(ellipse,#33454f,transparent 70%)}article,section{background:#171e25;padding:18px;border-radius:20px;margin:12px 0}strong{font-size:32px;font-weight:550}meter{width:100%;height:20px;accent-color:#8af4d0}meter::-webkit-meter-optimum-value{background:#8af4d0}section{flex-wrap:wrap}footer{text-align:center;font-size:13px;color:#acbbc7;margin:20px}
+</style>
+<header>OctaDrive <small>Offline demo</small></header>
+<nav id="cars"></nav>
+<h1 id="model"></h1><p id="detail"></p>
+<svg viewBox="0 0 360 142" aria-label="Black car silhouette" role="img">
+<defs><linearGradient id="paint" x2="0" y2="1"><stop stop-color="#697682"/><stop offset=".17" stop-color="#101418"/><stop offset=".55" stop-color="#363f48"/><stop offset=".6" stop-color="#171b20"/><stop offset="1" stop-color="#040608"/></linearGradient>
+<g id="wheel"><circle r="24" fill="#090a0c"/><circle r="16" stroke="#919da7" stroke-width="2" fill="#252a30"/><circle r="10" fill="none" stroke="#75818b" stroke-width="11" stroke-dasharray="3 6"/><circle r="4" fill="#111"/></g></defs>
+<ellipse cx="180" cy="118" rx="155" ry="7" opacity=".6"/>
+<path id="bodywork" fill="url(#paint)" stroke="#79838b"/>
+<path id="glass" fill="#0a1117" stroke="#52616a"/>
+<path d="M165 34L170 64M106 99H253" stroke="#030609" stroke-width="6"/>
+<path d="M28 72l28 3" stroke="#ed5757" stroke-width="4"/><path d="M298 73l31 6" stroke="#daffff" stroke-width="4"/>
+<use href="#wheel" x="80" y="96"/><use href="#wheel" x="280" y="96"/>
+</svg>
+<article><div><small>Battery</small><small>Estimated range</small></div><div><strong id="soc"></strong><strong id="range"></strong></div><meter id="level" max="100" aria-label="Battery percentage"></meter></article>
+<section><span>Climate<p id="temp"></p></span><div><button id="minus" aria-label="Decrease temperature">−</button><button id="plus" aria-label="Increase temperature">+</button><button id="air"></button></div></section>
+<section><span>Charging<p id="statusText"></p></span><button id="charge"></button></section>
+<footer>Sample data only · No commands sent to either car</footer>
+<script>
+const find=id=>document.getElementById(id)
+const vehicles=[
+{label:'My MG4',name:'MG4 Trophy',detail:'2023 · Black',soc:73,miles:184,temp:21,charging:false,air:false,
+body:'M24 100L25 64L50 35L39 30L160 30Q192 30 247 60L308 69Q343 74 337 103L310 106H52Z',
+glass:'M52 54L72 35H160Q185 35 230 60L79 59Z'},
+{label:'Dad’s IM6',name:'IM6 Launch Edition',detail:'Black',soc:86,miles:258,temp:20,charging:true,air:false,
+body:'M21 99L22 63Q82 16 149 19Q196 16 252 55L313 66Q342 72 339 102L303 108H47Z',
+glass:'M56 53Q102 24 149 24Q192 22 236 55L78 59Z'}]
+let current
+function selectCar(car){
+ current=car
+ vehicles.forEach(v=>v.button.setAttribute('aria-pressed',String(v===car)))
+ find('model').textContent=car.name
+ find('detail').textContent=car.detail
+ find('bodywork').setAttribute('d',car.body)
+ find('glass').setAttribute('d',car.glass)
+ find('soc').textContent=car.soc+'%'
+ find('level').value=car.soc
+ find('range').textContent=car.miles+' mi'
+ find('temp').textContent=car.temp+' °C target'
+ find('air').textContent=car.air?'On':'Off'
+ find('air').setAttribute('aria-pressed',String(car.air))
+ find('statusText').textContent=car.charging?'Charging':'Plugged in'
+ find('charge').textContent=car.charging?'Stop':'Start'
+}
+for(const car of vehicles){
+ car.button=document.createElement('button')
+ car.button.textContent=car.label
+ car.button.onclick=()=>selectCar(car)
+ find('cars').append(car.button)
+}
+find('minus').onclick=()=>{current.temp=Math.max(16,current.temp-1);selectCar(current)}
+find('plus').onclick=()=>{current.temp=Math.min(28,current.temp+1);selectCar(current)}
+find('air').onclick=()=>{current.air=!current.air;selectCar(current)}
+find('charge').onclick=()=>{current.charging=!current.charging;selectCar(current)}
+selectCar(vehicles[0])
+</script></html>

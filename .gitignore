@@ -1,0 +1,13 @@
+# Local third-party application packages
+/QuietDrive/
+/QuietDrive.zip
+/QuietDrive-notes.md
+/Export-QuietDrive.ps1
+*.apk
+*.aab
+*.jks
+*.keystore
+.env
+.env.*
+local.properties
+node_modules/
