@@ -1,11 +1,14 @@
 """Vehicle status and explicitly delegated door actions over Home Assistant HTTPS."""
 
+from pathlib import Path
+
 from homeassistant.auth.permissions.const import POLICY_READ
 from homeassistant.components.http import (
     KEY_HASS,
     KEY_HASS_REFRESH_TOKEN_ID,
     KEY_HASS_USER,
     HomeAssistantView,
+    StaticPathConfig,
 )
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP
 from homeassistant.helpers import entity_registry as er
@@ -16,6 +19,11 @@ from .vehicle import DOMAIN, snapshot
 
 
 async def async_setup(hass, config):
+    # Serve only the dashboard module, never the component directory.
+    card = Path(__file__).with_name("octadrive-card.js")
+    await hass.http.async_register_static_paths(
+        [StaticPathConfig("/octadrive/octadrive-card.js", str(card), False)]
+    )
     hass.data[DOMAIN] = {}
     hass.data["octadrive_sessions"] = {}
     hass.http.register_view(GarageView())
