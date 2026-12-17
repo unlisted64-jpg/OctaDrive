@@ -42,7 +42,7 @@ def setup(monkeypatch):
     }
     hass = NS(
         data={},
-        http=Mock(),
+        http=Mock(async_register_static_paths=AsyncMock()),
         states=states,
         auth=NS(async_get_users=AsyncMock(return_value=people)),
     )
@@ -397,3 +397,26 @@ async def test_guest_without_primary_car(simulated, monkeypatch):
     assert not guest.owner_verified
     guest.api.get_vehicle_status_cached.assert_not_awaited()
     await guest.close()
+
+
+@pytest.mark.asyncio
+async def test_hacs_package(setup):
+    """Only custom_components/octadrive is copied into Home Assistant."""
+    from pathlib import Path
+
+    root = Path(__file__).parent
+    component = root / "custom_components" / "octadrive"
+    hacs = json.loads((root / "hacs.json").read_text())
+    manifest = json.loads((component / "manifest.json").read_text())
+    assert manifest["domain"] == component.name
+    assert hacs["name"] == manifest["name"]
+    assert manifest["version"] == "0.3.0b1"
+    assert manifest["issue_tracker"].endswith("/issues")
+    assert (component / "brand/icon.png").read_bytes().startswith(b"\x89PNG")
+    hass, _, _ = setup
+    await od.async_setup(hass, {})
+    (paths,) = hass.http.async_register_static_paths.call_args.args
+    (card,) = paths
+    assert card.url_path == "/octadrive/octadrive-card.js"
+    assert Path(card.path).resolve() == (component / "octadrive-card.js").resolve()
+    assert "octadrive-garage" in Path(card.path).read_text(encoding="utf-8")

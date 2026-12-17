@@ -1,14 +1,14 @@
-# OctaDrive for Home Assistant OS · 0.2.0 preview
+# OctaDrive for Home Assistant OS · 0.3.0b1 beta
 
-Choose **MG iSMART UK / EU · Direct** to connect without MQTT or a separate gateway. The optional MQTT mode still supports existing installations. This is an unofficial preview with read-only access by default. Both models need live verification.
+Choose **MG iSMART UK / EU · Direct** to connect without MQTT or a separate gateway. The optional MQTT mode still supports existing installations. This is an unofficial beta with read-only access by default. Both models need live verification.
 
 ## Install and connect
 
 1. Use a trusted Home Assistant server with working **HTTPS** and separate personal accounts. Enable [multi-factor authentication](https://www.home-assistant.io/docs/authentication/multi-factor-auth/). Back up Home Assistant before installing custom code.
-2. Copy `custom_components/octadrive` to `/config/custom_components/octadrive`, including translations. Put `octadrive-card.js` in `/config/www/`. The installation ZIP already has these two folders. Merge them with your configuration without replacing other files. Only public JavaScript belongs in www.
+2. Open **HACS → ⋮ → Custom repositories**. Paste `https://github.com/unlisted64-jpg/OctaDrive`, select **Integration**, then **Add**. Find **OctaDrive (Beta)** in HACS and select **Download**. If a version selector appears, choose the default branch containing the beta. For a manual install instead, extract the ZIP and merge its `custom_components/octadrive` folder into `/config/custom_components/`. Use only one installation method.
 3. Restart Home Assistant. It needs internet access to install [mg-saic-client 0.11.0](https://pypi.org/project/mg-saic-client/0.11.0/). Avoid installing another integration that supplies a conflicting version of the same Python package.
-4. In **Settings → Devices & services → Add integration → OctaDrive**, choose **MG iSMART UK / EU · Direct**. Choose MG4 Trophy (2023), select your own Home Assistant login as driver and your dad as an additional viewer. Repeat for IM6 Launch Edition with your dad as driver and yourself as viewer. You can remove and re-add individual profiles to change access.
-5. In **Settings → Dashboards → Resources**, add `/local/octadrive-card.js?v=2` as a JavaScript module. Enable advanced mode in your profile if needed. If upgrading, change the old resource URL instead of registering a second copy. Reload the dashboard. Add a manual card with this YAML.
+4. In **Settings → Devices & services → Add integration → OctaDrive**, choose **MG iSMART UK / EU · Direct**. Choose a vehicle label, the driver's Home Assistant account and any additional viewers. Repeat for each car. Remove and re-add a profile to change its viewers.
+5. In **Settings → Dashboards → Resources**, add `/octadrive/octadrive-card.js?v=0.3.0b1` as a JavaScript module. Enable advanced mode in your profile if needed. The integration serves this file directly. When upgrading from 0.2, replace the old /local resource URL and avoid loading both scripts. Reload the dashboard. Add a manual card with this YAML.
 
 ```yaml
 type: custom:octadrive-garage
@@ -16,7 +16,7 @@ type: custom:octadrive-garage
 
 6. Each owner opens the dashboard over HTTPS using their own Home Assistant login. Choose **Connect MG iSMART** under your vehicle and enter your UK/EU MG email and password. Only use an account you are authorised to access. Do not send credentials, VINs, screenshots of private readings or raw logs to chat or GitHub.
 7. One matching vehicle is selected automatically. If more than one is on the account, enter the last six VIN characters to select one. The vehicle label is manual. Check it matches the car on that account before sharing. Wait 30 seconds between attempts. A sign-in may end another iSMART session. Do not run competing integrations on the same MG account.
-8. Verify each driver sees both cars, can disconnect only their own, and that an unselected account sees neither. Test with the parked cars before relying on any reading. Disconnect clears the local session, without revoking credentials at MG. A Home Assistant restart, integration reload or expired MG session requires another MG sign-in.
+8. Verify each driver sees only the intended cars, can disconnect only their own, and that an unselected account sees neither. Test with the parked cars before relying on any reading. Disconnect clears the local session, without revoking credentials at MG. A Home Assistant restart, integration reload or expired MG session requires another MG sign-in.
 
 ## Sharing the MG4 and IM6
 
@@ -24,7 +24,7 @@ type: custom:octadrive-garage
 
 1. Confirm each driver has permission from the other owner and that MG itself has authorised the vehicle for the driver's personal account. Check the official iSMART vehicle sharing settings in each direction. Availability varies. A Bluetooth digital key alone may not grant cloud access.
 2. Each driver connects their own direct profile on their own trusted device. When the MG account shows multiple vehicles, use the VIN ending for your own primary car. A person with no primary vehicle can use **Shared driver only**. Include them as a viewer on each intended car.
-3. On your MG4 card choose **Allow door access** next to your dad's name. He does the same for you on the IM6. You can grant your own access too. Only the browser session that connected the owner account can grant or revoke. If MG does not identify the owner, door settings stay hidden.
+3. On each vehicle card, the owner chooses **Allow door access** next to the other driver's name. You can grant your own access too. Only the browser session that connected the owner account can grant or revoke. If MG does not identify the owner, door settings stay hidden.
 4. In the driver's connected browser choose **Lock doors** or **Unlock doors** on the correct car. Only test with permission, while parked, in sight of the car, with a physical key available. Confirm the exact action within 45 seconds. Each request checks the driver's MG vehicle list again. A shared driver must appear as a subaccount for the target VIN. MG may still reject a command. Check the car directly before relying on the result. A submitted request is not proof of the actual lock state.
 5. **Revoke access** removes the local door grant. Disconnecting the car clears its grants. Restarting Home Assistant also clears grants. Revoke official MG sharing separately if you want to withdraw all access. A command already sent cannot be recalled. For a lost device also revoke its Home Assistant sessions.
 
