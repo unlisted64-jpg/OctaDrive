@@ -208,14 +208,15 @@ async def test_direct_access_and_expiry(simulated):
     flow.hass = hass
     flow.async_set_unique_id = AsyncMock()
     flow._abort_if_unique_id_configured = Mock()
-    assert (await flow.async_step_user())["menu_options"] == ["direct", "mqtt"]
+    assert (await flow.async_step_user())["menu_options"] == ["demo", "direct", "mqtt"]
     schema = (await flow.async_step_direct())["data_schema"]
     data = (
         await flow.async_step_direct(
             schema({"owner": "first", "viewers": ["second"], "model": MODELS[0]})
         )
     )["data"]
-    assert set(data) == {"owner", "model", "viewers"}
+    assert set(data) == {"owner", "model", "viewers", "sensors"}
+    assert data["sensors"] is False
     entry = NS(entry_id="test", data=data, async_on_unload=Mock())
     await od.async_setup_entry(hass, entry)
     view = od.GarageView()
@@ -410,13 +411,146 @@ async def test_hacs_package(setup):
     manifest = json.loads((component / "manifest.json").read_text())
     assert manifest["domain"] == component.name
     assert hacs["name"] == manifest["name"]
-    assert manifest["version"] == "0.3.0a1"
+    assert manifest["version"] == "0.3.0a2"
     assert manifest["issue_tracker"].endswith("/issues")
     assert (component / "brand/icon.png").read_bytes().startswith(b"\x89PNG")
     hass, _, _ = setup
     await od.async_setup(hass, {})
     (paths,) = hass.http.async_register_static_paths.call_args.args
-    (card,) = paths
+    card, app = paths
+    assert app.url_path == "/octadrive/app.html"
+    assert Path(app.path).is_file()
     assert card.url_path == "/octadrive/octadrive-card.js"
     assert Path(card.path).resolve() == (component / "octadrive-card.js").resolve()
     assert "octadrive-garage" in Path(card.path).read_text(encoding="utf-8")
+
+
+@pytest.mark.asyncio
+async def test_demo_isolated_from_real_sessions(setup):
+    from custom_components.octadrive import sensor
+
+    hass, people, _ = setup
+    await od.async_setup(hass, {})
+    hass.config_entries = NS(
+        async_forward_entry_setups=AsyncMock(),
+        async_unload_platforms=AsyncMock(return_value=True),
+    )
+    entry = NS(entry_id="sim", data={"demo": True})
+    await od.async_setup_entry(hass, entry)
+    assert hass.data["octadrive_sessions"] == {}
+    add = Mock()
+    await sensor.async_setup_entry(hass, entry, add)
+    entities, update = add.call_args.args
+    assert len(entities) == 6 and update
+    assert len({e.unique_id for e in entities}) == 6
+    for entity in entities:
+        await entity.async_update()
+        assert entity.available and entity.extra_state_attributes["simulated"]
+    view = od.GarageView()
+    req = request(hass, people[0])
+    assert json.loads((await view.get(req)).body) == []
+    req.query = {"demo": "1"}
+    hass.data[od.DOMAIN]["real"] = {"owner": "first", "viewers": ["first"]}
+    hass.data["octadrive_sessions"]["real"] = NS(snapshot=AsyncMock())
+    cars = json.loads((await view.get(req)).body)
+    assert len(cars) == 2 and all(car["demo"] and "target" not in car for car in cars)
+    hass.data["octadrive_sessions"]["real"].snapshot.assert_not_called()
+    await od.async_unload_entry(hass, entry)
+    assert json.loads((await view.get(req)).body) == []
+
+
+@pytest.mark.asyncio
+async def test_live_sensor_disconnect(simulated):
+    from custom_components.octadrive import sensor
+
+    hass, _ = simulated
+    await od.async_setup(hass, {})
+    hass.config_entries = NS(async_forward_entry_setups=AsyncMock())
+    entry = NS(
+        entry_id="test",
+        data={"model": MODELS[0], "owner": "first", "sensors": True},
+        async_on_unload=Mock(),
+    )
+    await od.async_setup_entry(hass, entry)
+    session = hass.data["octadrive_sessions"]["test"]
+    await session.manage(LOGIN)
+    add = Mock()
+    await sensor.async_setup_entry(hass, entry, add)
+    entities = add.call_args.args[0]
+    for entity in entities:
+        entity.hass = hass
+        await entity.async_update()
+        assert entity.available
+    assert [e.native_value for e in entities] == [75, 100, "idle"]
+    assert session.api.get_vehicle_status_cached.await_count == 1
+    await session.close()
+    for entity in entities:
+        await entity.async_update()
+        assert not entity.available and entity.native_value is None
+
+
+@pytest.mark.asyncio
+async def test_climate_and_charge_are_owner_only(simulated):
+    from custom_components.octadrive.access import handle_door_request, viewer_key
+
+    hass, _ = simulated
+    owner, guest = direct.DriverSession(hass), direct.DriverSession(hass)
+    for s in [owner, guest]:
+        await s.manage(LOGIN, "browser")
+    profile = {"owner": "first", "viewers": ["first", "second"]}
+
+    async def send(op, actor=owner, **params):
+        return await handle_door_request(
+            {"action": op, "target": owner.handle, **params},
+            actor,
+            owner,
+            profile,
+            "first" if actor is owner else "second",
+            "browser",
+        )
+
+    owner.api.control_charging = AsyncMock(return_value=NS())
+    owner.api.stop_ac = AsyncMock(return_value=NS(failureType=0))
+    await send("grant", driver=viewer_key(owner, "second"))
+    assert (await send("prepare", guest, door="stop_ac"))["status"] == "denied"
+    assert (await send("prepare", guest, door="stop_charge"))["status"] == "denied"
+    assert (await send("pause", guest))["status"] == "denied"
+    nonce = (await send("prepare", door="stop_charge"))["nonce"]
+    assert (await send("confirm", door="stop_charge", nonce=nonce))["status"] == "submitted"
+    owner.api.control_charging.assert_awaited_once_with(owner.vin, stop_charging=True)
+    assert owner.history[0][-1] == "submitted"
+    owner.next_action = 0
+    nonce = (await send("prepare", door="stop_ac"))["nonce"]
+    assert (await send("pause"))["status"] == "updated"
+    assert not owner.grants
+    assert (await send("confirm", door="stop_ac", nonce=nonce))["status"] == "denied"
+    await send("resume")
+    assert (await send("confirm", door="stop_ac", nonce=nonce))["status"] == "denied"
+    owner.api.stop_ac.assert_not_called()
+    await owner.close()
+    await guest.close()
+
+
+@pytest.mark.asyncio
+async def test_expired_grant_stops_pending_unlock(simulated):
+    from custom_components.octadrive.access import handle_door_request, viewer_key
+
+    hass, _ = simulated
+    car = direct.DriverSession(hass)
+    await car.manage(LOGIN, "browser")
+
+    async def send(op, **params):
+        return await handle_door_request(
+            {"action": op, "target": car.handle, **params},
+            car,
+            car,
+            {"owner": "first", "viewers": ["first"]},
+            "first",
+            "browser",
+        )
+
+    await send("grant", driver=viewer_key(car, "first"), minutes=15)
+    nonce = (await send("prepare", door="unlock"))["nonce"]
+    car.grant_expiry["first"] = 0
+    assert (await send("confirm", door="unlock", nonce=nonce))["status"] == "denied"
+    await car.close()

@@ -4,9 +4,20 @@ OctaDrive puts your MG vehicles on one Home Assistant dashboard. Each driver sig
 
 [Install on Home Assistant OS](HOME_ASSISTANT.md) · [Set up shared door access](HOME_ASSISTANT.md#sharing-the-mg4-and-im6)
 
+## Sign in through Home Assistant Cloud
+
+1. Install or redownload OctaDrive from HACS and restart Home Assistant. Confirm the installed manifest says 0.3.0a2.
+2. In **Settings → Devices & services → Add integration → OctaDrive**, choose **Demo garage** to test without an MG account. If you already have a direct profile you can keep it.
+3. Enable remote access in Home Assistant Cloud. Copy your HTTPS remote URL and append `/octadrive/app.html`. Open it directly in a browser and choose **Sign in with Home Assistant**. The Android preview also accepts the base address from Cloud.
+4. Use your own Home Assistant account. A demo-only installation opens the demo garage. With a direct profile, open **Account → Manage profiles** to connect MG iSMART separately.
+
+A 404 on the app page means the route is missing. Check that the integration is configured and loaded, redownload the main branch and restart. Use the Home Assistant address, never a GitHub Pages URL. Do not send anyone your password, tokens or sign-in redirect URL.
+
+The companion page keeps access tokens in memory. Signing out revokes its session. Reloading requires sign-in again. The public install uses model labels unless a local image pack is installed.
+
 ## Install with HACS
 
-**0.3.0a1 is an alpha build.** Back up Home Assistant first. Use Home Assistant 2026.12 or later with HTTPS.
+**0.3.0a2 is an alpha build.** Back up Home Assistant first. Use Home Assistant 2026.12 or later with HTTPS.
 
 In HACS, open **Custom repositories**, add `https://github.com/unlisted64-jpg/OctaDrive` as an **Integration**, then download **OctaDrive (Alpha)**. Restart Home Assistant and add OctaDrive under **Devices & services**. The [setup guide](HOME_ASSISTANT.md) explains how to add the bundled dashboard card.
 
