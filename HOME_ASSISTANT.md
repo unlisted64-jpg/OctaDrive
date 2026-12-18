@@ -1,14 +1,14 @@
-# OctaDrive for Home Assistant OS · 0.3.0b1 beta
+# OctaDrive for Home Assistant OS · 0.3.0a1 alpha
 
-Choose **MG iSMART UK / EU · Direct** to connect without MQTT or a separate gateway. The optional MQTT mode still supports existing installations. This is an unofficial beta with read-only access by default. Both models need live verification.
+Choose **MG iSMART UK / EU · Direct** to connect without MQTT or a separate gateway. The optional MQTT mode still supports existing installations. This is an unofficial alpha build with read-only access by default. Both models need live verification.
 
 ## Install and connect
 
 1. Use a trusted Home Assistant server with working **HTTPS** and separate personal accounts. Enable [multi-factor authentication](https://www.home-assistant.io/docs/authentication/multi-factor-auth/). Back up Home Assistant before installing custom code.
-2. Open **HACS → ⋮ → Custom repositories**. Paste `https://github.com/unlisted64-jpg/OctaDrive`, select **Integration**, then **Add**. Find **OctaDrive (Beta)** in HACS and select **Download**. If a version selector appears, choose the default branch containing the beta. For a manual install instead, extract the ZIP and merge its `custom_components/octadrive` folder into `/config/custom_components/`. Use only one installation method.
+2. Open **HACS → ⋮ → Custom repositories**. Paste `https://github.com/unlisted64-jpg/OctaDrive`, select **Integration**, then **Add**. Find **OctaDrive (Alpha)** in HACS and select **Download**. If a version selector appears, choose the default branch containing the alpha. For a manual install instead, extract the ZIP and merge its `custom_components/octadrive` folder into `/config/custom_components/`. Use only one installation method.
 3. Restart Home Assistant. It needs internet access to install [mg-saic-client 0.11.0](https://pypi.org/project/mg-saic-client/0.11.0/). Avoid installing another integration that supplies a conflicting version of the same Python package.
 4. In **Settings → Devices & services → Add integration → OctaDrive**, choose **MG iSMART UK / EU · Direct**. Choose a vehicle label, the driver's Home Assistant account and any additional viewers. Repeat for each car. Remove and re-add a profile to change its viewers.
-5. In **Settings → Dashboards → Resources**, add `/octadrive/octadrive-card.js?v=0.3.0b1` as a JavaScript module. Enable advanced mode in your profile if needed. The integration serves this file directly. When upgrading from 0.2, replace the old /local resource URL and avoid loading both scripts. Reload the dashboard. Add a manual card with this YAML.
+5. In **Settings → Dashboards → Resources**, add `/octadrive/octadrive-card.js?v=0.3.0a1` as a JavaScript module. Enable advanced mode in your profile if needed. The integration serves this file directly. When upgrading from 0.2, replace the old /local resource URL and avoid loading both scripts. Reload the dashboard. Add a manual card with this YAML.
 
 ```yaml
 type: custom:octadrive-garage

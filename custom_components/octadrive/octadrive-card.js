@@ -267,7 +267,7 @@ class OctaDriveGarage extends HTMLElement {
     `,
     );
     const panel = add(root, "ha-card");
-    const header = add(panel, "header", "OctaDrive · Beta");
+    const header = add(panel, "header", "OctaDrive · Alpha");
     add(header, "button", "Refresh").onclick = () => this.refresh();
     if (message) add(panel, "p", message);
     for (const car of cars) {
