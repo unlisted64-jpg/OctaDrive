@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="same-origin">
+<title>OctaDrive</title>
+<style>
+:root{color-scheme:dark;--divider-color:#2c3943;--primary-color:#8af4d0;--secondary-text-color:#9fb1bd}
+body{margin:0 auto;max-width:520px;padding:24px 16px;background:#0c1014;color:#f1f6fa;font:16px system-ui,sans-serif}
+a{color:var(--primary-color)}
+#status{color:var(--secondary-text-color)}
+octadrive-garage{display:block;background:#171e25;border-radius:20px}
+</style>
+</head>
+<body>
+<p id="status">Loading OctaDrive…</p>
+<script type="module">
+// All paths are relative to this page, so it works at /octadrive/app.html,
+// under *.ui.nabu.casa and behind a reverse proxy subpath.
+import "./octadrive-card.js?v=0.3.0a2";
+
+const base = new URL("../", location.href); // Home Assistant root
+const status = document.getElementById("status");
+
+const readTokens = () => {
+  try {
+    return JSON.parse(localStorage.getItem("hassTokens"));
+  } catch {
+    return null;
+  }
+};
+
+let fresh; // access token refreshed by this page only
+async function accessToken() {
+  const saved = readTokens();
+  if (!saved?.refresh_token) throw new Error("Not signed in");
+  if (saved.expires > Date.now() + 30000) return saved.access_token;
+  if (fresh && fresh.expires > Date.now() + 30000) return fresh.token;
+  const response = await fetch(new URL("auth/token", base), {
+    method: "POST",
+    cache: "no-store",
+    body: new URLSearchParams({
+      client_id: saved.clientId,
+      grant_type: "refresh_token",
+      refresh_token: saved.refresh_token,
+    }),
+  });
+  if (!response.ok) throw new Error("Sign-in expired");
+  const data = await response.json();
+  fresh = { token: data.access_token, expires: Date.now() + data.expires_in * 1000 };
+  return fresh.token;
+}
+
+// Minimal stand-in for the `hass` object the card expects.
+const ha = {
+  user: { id: "this-browser" },
+  connected: true,
+  connection: {},
+  async fetchWithAuth(path, init = {}) {
+    const url = new URL(String(path).replace(/^\//, ""), base);
+    if (url.origin !== location.origin) throw new Error("Cross-origin request blocked");
+    const headers = new Headers(init.headers);
+    headers.set("Authorization", "Bearer " + (await accessToken()));
+    return fetch(url, { ...init, headers });
+  },
+  async callApi(method, path) {
+    const response = await this.fetchWithAuth("api/" + path, { method, cache: "no-store" });
+    if (!response.ok) throw new Error("Home Assistant rejected the request");
+    return response.json();
+  },
+};
+
+if (!readTokens()?.refresh_token) {
+  status.replaceChildren(
+    "Sign in to Home Assistant first, then ",
+    Object.assign(document.createElement("a"), { href: "../", textContent: "open this page again" }),
+    ".",
+  );
+} else {
+  status.remove();
+  const card = document.createElement("octadrive-garage");
+  card.setConfig({});
+  document.body.append(card);
+  card.hass = ha;
+
+  // #connect scrolls to the sign-in button. It never clicks it for you.
+  const reveal = () => {
+    if (location.hash !== "#connect") return;
+    let tries = 0;
+    const timer = setInterval(() => {
+      const button = [...card.shadowRoot.querySelectorAll("button")].find(
+        (b) => b.textContent === "Connect MG iSMART",
+      );
+      if (button) {
+        button.scrollIntoView({ block: "center" });
+        button.focus();
+      }
+      if (button || ++tries > 40) clearInterval(timer);
+    }, 500);
+  };
+  reveal();
+  addEventListener("hashchange", reveal);
+}
+</script>
+</body>
+</html>
