@@ -6,7 +6,8 @@
         "title": "OctaDrive alpha · Choose a connection",
         "menu_options": {
           "direct": "MG iSMART UK / EU · Direct",
-          "mqtt": "Existing SAIC MQTT device"
+          "mqtt": "Existing SAIC MQTT device",
+          "demo": "Demo garage · No MG account"
         }
       },
       "mqtt": {
@@ -24,12 +25,17 @@
       },
       "direct": {
         "title": "Connect MG iSMART",
-        "description": "The driver signs in with their own MG account. Viewers see readings only until the driver explicitly grants door access in the card. For a guest without their own car choose Shared driver only. Direct access expires on restart or logout.",
+        "description": "Sign in through the HTTPS card. Only grant door access to trusted drivers. Publishing sensors makes readings available under Home Assistant permissions and history, outside the viewer list. Leave off for private card-only readings.",
         "data": {
           "model": "Vehicle label",
           "owner": "Driver who will sign in",
-          "viewers": "Other allowed viewers"
+          "viewers": "Other allowed viewers",
+          "sensors": "Publish readings to Home Assistant entities (optional)"
         }
+      },
+      "demo": {
+        "title": "Add two simulated cars",
+        "description": "Creates six DEMO sensors for building dashboards and trying automations. They use generated values, never contact MG and are visible under normal Home Assistant entity permissions. Keep them out of automations that control equipment."
       }
     },
     "error": {

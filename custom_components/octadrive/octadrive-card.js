@@ -6,7 +6,9 @@ class OctaDriveGarage extends HTMLElement {
     this.sequence = 0;
   }
 
-  setConfig() {}
+  setConfig(config) {
+    this.demoOnly = config.demo === true;
+  }
   getCardSize() {
     return 5;
   }
@@ -51,13 +53,21 @@ class OctaDriveGarage extends HTMLElement {
     let timeout;
     try {
       const cars = await Promise.race([
-        this.ha.callApi("GET", GARAGE_API),
+        this.ha.callApi("GET", this.demoOnly ? GARAGE_API + "?demo=1" : GARAGE_API),
         new Promise((_, reject) => {
           timeout = setTimeout(reject, 35000);
         }),
       ]);
       if (sequence === this.sequence) {
-        this.render(cars.length ? "" : "No vehicles available to this account.", cars);
+        const selected = cars.filter((car) => !!car.demo === this.demoOnly);
+        this.render(
+          selected.length
+            ? ""
+            : this.demoOnly
+              ? "Add Demo garage in OctaDrive settings."
+              : "No vehicles available to this account.",
+          selected,
+        );
       }
     } catch {
       if (sequence === this.sequence) this.render("OctaDrive unavailable");
@@ -88,7 +98,11 @@ class OctaDriveGarage extends HTMLElement {
     };
     add(section, "p", labels[car.connection] || "No connection");
     if (car.drivers) {
-      add(section, "p", "Who can lock and unlock this car?");
+      add(section, "button", car.paused ? "Resume controls" : "Pause all controls").onclick =
+        () => this.doorAction(car, null, car.paused ? "resume" : "pause");
+    }
+    if (car.drivers && !car.paused) {
+      add(section, "p", "Who can lock and unlock this car for the next hour?");
       for (const driver of car.drivers) {
         const row = add(section, "div");
         add(row, "span", driver.name);
@@ -186,14 +200,22 @@ class OctaDriveGarage extends HTMLElement {
     const send = (action, extra) => this.post({ target: car.target, action, ...extra });
     try {
       let result;
-      if (driver) {
+      if (door === "pause" || door === "resume") {
+        if (
+          !window.confirm(
+            "Clear shared permissions and " + door + " controls for " + car.model + "?",
+          )
+        )
+          return;
+        result = await send(door, {});
+      } else if (driver) {
         const question = driver.allowed
           ? "Revoke door controls for " + driver.name + " on " + car.model + "?"
           : "Allow " +
             driver.name +
             " to physically lock and unlock " +
             car.model +
-            " until you revoke or disconnect? They also need their own MG permission.";
+            " for one hour? They also need their own MG permission.";
         if (!window.confirm(question)) return;
         result = await send(driver.allowed ? "revoke" : "grant", { driver: driver.key });
       } else {

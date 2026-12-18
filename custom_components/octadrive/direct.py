@@ -4,6 +4,7 @@ import asyncio
 import logging
 import re
 import secrets
+from collections import deque
 from contextlib import suppress
 from contextvars import ContextVar
 from datetime import UTC, datetime
@@ -80,6 +81,9 @@ class DriverSession:
         self.handle = secrets.token_urlsafe()
         self.owner_verified = False
         self.grants = {}
+        self.grant_expiry = {}
+        self.history = deque(maxlen=30)
+        self.paused = False
         self.challenge = None
         self.browser = None
         self.next_action = 0
@@ -95,6 +99,9 @@ class DriverSession:
         self.handle = secrets.token_urlsafe()
         self.owner_verified = False
         self.grants.clear()
+        self.grant_expiry.clear()
+        self.history.clear()
+        self.paused = False
         self.challenge = self.browser = None
         api, self.api = self.api, None
         self.vin = None

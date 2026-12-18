@@ -2,106 +2,1618 @@
 <html lang="en-GB">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="referrer" content="same-origin">
-<title>OctaDrive</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline' 'self'; connect-src 'self'; form-action 'none'; base-uri 'none'">
+<title>OctaDrive · Alpha</title>
 <style>
-:root{color-scheme:dark;--divider-color:#2c3943;--primary-color:#8af4d0;--secondary-text-color:#9fb1bd}
-body{margin:0 auto;max-width:520px;padding:24px 16px;background:#0c1014;color:#f1f6fa;font:16px system-ui,sans-serif}
-a{color:var(--primary-color)}
-#status{color:var(--secondary-text-color)}
-octadrive-garage{display:block;background:#171e25;border-radius:20px}
+*{box-sizing:border-box}
+:root{color-scheme:dark;--blue:#a4c9ff;--sub:#aeb5bc;--panel:#202327;--edge:#34383d}
+body{background:#0b0d0f;margin:0;color:#f5f6f8;font:15px/1.38 Roboto,'Segoe UI',sans-serif}
+#screen{position:relative;max-width:490px;margin:auto;background:linear-gradient(#383d42 0,#292e33 16%,#141719 430px);min-height:100vh;padding:0 21px 108px}
+button,select,input{font:inherit;color:inherit;cursor:pointer;border:0;-webkit-tap-highlight-color:transparent}
+button,select{padding:10px 14px;background:#30353b;border-radius:22px;min-height:42px;font-weight:500}
+button:disabled,select:disabled{opacity:.44;cursor:default}
+button:focus-visible,select:focus-visible{outline:2px solid var(--blue)}
+button:active{transform:scale(.98)}
+button.on,.primary,.pill{background:#33445b;color:#b6d4ff}
+small,p{color:var(--sub);font-size:13px;display:block}p{margin:6px 0 14px}
+h1,h2,h3{font-weight:600;margin:0;letter-spacing:-.5px}h1{font-size:25px}h2{font-size:19px;margin-bottom:12px}h3{font-size:16px}
+.flex,.bar,.row,header,.sample,.readings,.tile,nav,.line{display:flex;align-items:center;justify-content:space-between;gap:9px}
+.flex,.bar,.row{flex-wrap:wrap}
+.sample{margin:0 -21px 15px;padding:9px 15px;color:#b2ceef;background:#ffffff06;font-size:13px;border-bottom:1px solid #ffffff0b}
+.sample button{background:#9dc4fe24;color:#bdd9ff;min-height:36px;font-size:13px}
+header{padding:5px 0 8px;align-items:flex-start}
+header select{display:block;background:transparent;font-size:22px;letter-spacing:-.6px;font-weight:650;padding:0;min-height:30px;max-width:245px}
+option{background:#272d36}
+.status{font-size:13px;background:#ffffff10;padding:8px 12px;border-radius:22px;display:flex;align-items:center;gap:6px}
+.hero{margin:4px -21px 0;height:clamp(184px,30vh,299px);display:flex;align-items:center;justify-content:center;overflow:hidden}
+.hero img{width:110%;transform:scale(1.27) translateY(-2%);height:auto;flex-shrink:0;object-fit:contain;max-height:100%}
+.hero {position:relative;background:radial-gradient(ellipse 44% 7% at 50% 80%,#000b,transparent)}.hero.black img{filter:grayscale(100%) brightness(.62) contrast(1.2)}
+.readings{padding:8px 0 17px;text-align:center}
+.readings>div{flex:1}.readings b{display:block;font-size:27px;line-height:1.2;margin-top:6px;font-weight:600;letter-spacing:-1px}
+.readings span{font-size:15px;margin-left:3px;font-weight:400;color:#c6cbd1}
+svg{width:21px;height:21px;vertical-align:middle;flex:none}
+.readings svg{width:15px;height:15px;margin-right:4px;vertical-align:-3px}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+section,.tile{background:var(--panel);border:1px solid var(--edge);border-top-color:#5a5e64;box-shadow:inset 0 1px 2px #ffffff08,0 3px 16px #0001;border-radius:22px;padding:17px}
+section{margin-bottom:13px}.tile{text-align:left;justify-content:flex-start;min-height:84px;padding:14px}
+.tile b{display:block;font-size:15px;font-weight:550}.tile small{margin-top:3px}
+.tile.tall{grid-row:span 2;display:flex;flex-direction:column;align-items:stretch;justify-content:space-between;gap:5px}
+.tall strong{font-size:37px;font-weight:500;letter-spacing:-1px}
+.tall svg,.highlight{color:var(--blue)}
+.row{padding:12px 0;border-bottom:1px solid #ffffff0c}.row:last-child{border:0;padding-bottom:0}
+.bar{margin:12px 0}.danger{color:#ffbdb7;background:#443032}
+nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);min-height:76px;padding:8px 4px calc(10px + env(safe-area-inset-bottom));width:100%;max-width:490px;background:#212529;z-index:2;gap:0;border-top:1px solid #ffffff0a}
+nav button{border-radius:0;flex:1;padding:0;font-size:12px;font-weight:400;background:transparent;color:#c1c6ce}
+nav button span{display:block;border-radius:22px;width:58px;padding:5px 0;margin:0 auto 5px}
+nav button[aria-pressed=true]{color:var(--blue)}nav button[aria-pressed=true] span{background:#384656}
+input[type=range]{width:100%;accent-color:var(--blue)}
+.cabin{position:relative;width:100%;max-width:384px;margin:auto}
+.cabin>img:first-child{width:100%;display:block}
+.cabin .layer{position:absolute;pointer-events:none}
+.cabin button{position:absolute;transform:translate(-50%,-50%);background:#16191ddd;color:#fff;box-shadow:0 0 0 1px #ffffff44;font-size:12px;min-height:36px}
+.cabin button.on{background:#7c441d;color:#ffdcaa}
+.controls{display:flex;justify-content:space-between;align-items:center;margin:10px 0}
+.controls strong{font-size:28px}
+[hidden]{display:none!important}
+#toast{position:fixed;bottom:90px;left:50%;transform:translateX(-50%);background:#dceaff;color:#111c2d;border-radius:15px;padding:14px 20px;width:max-content;max-width:90%;z-index:3}
+#modal{position:fixed;inset:0;background:#050a10cc;display:flex;align-items:center;justify-content:center;z-index:4;padding:22px}
+#modal section{width:380px;max-width:100%}
+@media(max-width:370px){#screen{padding-left:13px;padding-right:13px}.sample,.hero{margin-left:-13px;margin-right:-13px}.tile{padding:10px;gap:5px}header select{font-size:18px;max-width:203px}.status{padding:7px;font-size:12px}nav button span{width:49px}}
+input:not([type=range]),textarea{display:block;width:100%;color:white;background:#101315;border:1px solid #454b50;padding:12px;font:inherit;border-radius:10px;margin:12px auto} #management{--primary-color:#a4c9ff;--secondary-text-color:#adb5bf;--divider-color:#494e56}button svg{pointer-events:none}.sample button{min-width:80px} 
+textarea{resize:vertical;min-height:76px}
+.route{width:100%;background:linear-gradient(100deg,#131619 8%,transparent 85%),repeating-linear-gradient(-29deg,#292e34 0 2px,transparent 3px 27px),repeating-linear-gradient(63deg,#25292f 0 4px,#161a20 5px 56px);display:flex;align-items:flex-start;justify-content:space-between;margin:12px 0;height:100px;border:1px solid #3b4046;border-top-color:#737779;padding:16px 18px;font-size:15px}
+.route b{font-size:21px;color:var(--blue);padding:2px 12px;background:#303947;border-radius:16px}
+#screen>button+div{margin-top:12px}
+.hero img{max-width:124%}
+#screen,nav{max-width:720px}
+#screen{padding:0 4% 90px;background:#131619;overflow:clip}
+#screen:has(.dashboard){background:linear-gradient(#383d43,#131619 min(84vw,510px))}
+.sample{margin:0 -4.35% 14px;padding:6px 2.8%;font-size:15px;color:#92c6ff;background:#373c42;border:0;position:sticky;top:0;z-index:2}
+.sample button{font-size:15px;min-height:46px;color:inherit}
+header{padding:0;align-items:center}
+header h1{font-size:22px;font-weight:500}
+header small{font-size:14px;margin-top:2px}
+.status{font-size:15px;font-weight:500}
+.hero{margin:0 -4.35%;height:min(57vw,410px);overflow:visible;background:radial-gradient(ellipse 49% 19% at 50% 88%,#050607 40%,transparent)}
+.hero img{width:100%;max-height:100%;transform:scale(1.31) translateY(3%);-webkit-box-reflect:below -17% linear-gradient(transparent 72%,#ffffff69)}
+.hero.black img{filter:grayscale(1) brightness(.76) contrast(1.13)}
+.readings{position:relative;padding:5px 0 20px}
+.readings svg,.doors svg{color:#79bbff}
+.readings small,.dashboard small{font-size:14px}
+.readings b{font-weight:500}
+.dashboard{display:grid;gap:12px}
+.dashboard .tile{min-height:72px;width:100%;padding:10px 14px;position:relative;border-top:2px solid #dfe6ee;background:#1e2226;box-shadow:inset 0 2px 3px #a2bbd544}
+.dashboard .tall{min-height:132px;padding:14px 16px;grid-row:auto}
+.dashboard .tile b{font-size:16px;font-weight:500}
+.dashboard .tile strong{font-size:33px}
+.dashboard .tile:before{content:"";position:absolute;left:4%;right:4%;top:-4px;height:5px;background:#dfe6ee;clip-path:polygon(0 54%,5% 10%,12% 47%,21% 15%,31% 42%,38% 9%,45% 43%,56% 12%,62% 50%,70% 13%,79% 45%,86% 8%,96% 40%,100% 34%,100% 80%,0 80%)}
+.split{display:grid;gap:clamp(14px,5vw,32px);grid-template-columns:repeat(2,minmax(0,1fr));margin-top:22px}
+.split>*{min-width:0}
+.split section{padding:14px;background:#1e2226}
+.split h2{margin-top:12px}
+.segments{display:flex;flex-wrap:wrap;padding:4px;border-radius:26px;background:#373c42;margin-bottom:20px}
+.segments button{flex:auto;background:transparent}
+.segments .on{background:#595e63;color:white}
+.quarters{display:grid;grid-template-columns:1fr 1fr;text-align:center;gap:10px}
+.quarters img{grid-column:span 2;width:85%;margin:auto}
+.quarters small{margin-top:5px}
+.doors .row{font-size:17px;flex-wrap:nowrap;font-weight:400}
+.doors .row>div{flex:1}
+.doors .row>span{font-size:15px;color:var(--sub);text-align:right}
+.chargeArt{height:min(28vw,205px)}
+.percent{font-size:60px;font-weight:500;line-height:1}
+.chargeNow{background:#7cbbfa;color:#051f3c;width:100%;margin-bottom:16px;font-size:16px}
+progress{width:100%;accent-color:#7cbbfa}
+nav{min-height:66px;padding:6px 0;background:#1e2226}
+nav button{font-size:14px;color:#afb9c4}
+nav button[aria-pressed=true] span{background:#373c42}
+@media(max-width:559px){.split{grid-template-columns:1fr}.chargeArt{height:48vw}.sample,.sample button{font-size:13px}.sample button{padding:6px 10px}.hero{height:58vw}nav button{font-size:12px}}
+@media(min-width:781px){#screen{padding-inline:29px}}
+.menu{background:transparent;width:100%;text-align:left;border-radius:0;padding:13px 0;border-bottom:1px solid var(--edge);font-size:16px;font-weight:400}
+.menu span{flex:1}.menu svg{color:var(--blue)}
+.hero img{pointer-events:none}
+.split select{max-width:100%}
+@media(min-width:560px){.split>div{overflow:auto;max-height:calc(100dvh - 192px);scrollbar-width:none}.split:has(.chargeArt)>div,.split:has(#features)>div{max-height:calc(100dvh - 161px)}}
+.hero:not(.chargeArt) img{transform:scale(1.34) translateY(-1%);-webkit-box-reflect:below -32% linear-gradient(transparent 72%,#fff5)}
+.hero.black img{filter:grayscale(.89) brightness(.83) contrast(1.04)}
+.dashboard .tall{min-height:128px;padding:12px 16px}
+.sample,.sample button,.status{font-size:14px}
+.split h1{font-size:21px}
+.split #search{border-radius:30px;background:#1e2832;border:0}
+.split #vehicle{width:100%;background:#293946;margin-bottom:14px}
+.split #features{background:#1e2226;border-radius:18px;padding:0 11px}
+.split #features:empty{display:none}
+.hero{isolation:isolate}
+body{background:#131619}
+.quarters img{width:70%}
+.split .segments{margin:8px auto 20px;max-width:90%}
+.segments button{white-space:nowrap}
+.split section .menu:last-child{border-bottom:none}
+.split>div{overflow-wrap:anywhere}
+.chargeArt img{transform:scale(1.1) translateY(3%)}
+.split progress{height:18px}
+.split progress::-webkit-progress-bar{background:#303338;border-radius:12px}
+.split progress::-webkit-progress-value{background:#78b9fb;border-radius:12px}
+.login{max-width:400px;margin:auto;padding-top:14vh;text-align:center}
+.modelBadge{text-align:center}.modelBadge svg{width:104px;height:80px;color:var(--blue)}
 </style>
 </head>
 <body>
-<p id="status">Loading OctaDrive…</p>
-<script type="module">
-// All paths are relative to this page, so it works at /octadrive/app.html,
-// under *.ui.nabu.casa and behind a reverse proxy subpath.
-import "./octadrive-card.js?v=0.3.0a2";
+<main id="screen"></main>
+<div id="toast" role="status" hidden></div>
+<div id="modal" role="dialog" aria-modal="true" aria-labelledby="question" hidden></div>
+<script>
+const hosted=true;
+const art={};
+// Sign-in runs on the Home Assistant origin. No password or bearer token is sent to the APK.
+let auth = null;
+let liveCars = [];
+let connectionMessage = "";
+let lastSync = 0;
+const callbackUrl = location.origin + "/octadrive/app.html";
+const clientId = location.origin + "/";
+const encodeURL = (bytes) =>
+  btoa(String.fromCharCode(...bytes))
+    .replaceAll("+", "-")
+    .replaceAll("/", "_")
+    .replaceAll("=", "");
+const randomKey = () => encodeURL(crypto.getRandomValues(new Uint8Array(32)));
 
-const base = new URL("../", location.href); // Home Assistant root
-const status = document.getElementById("status");
+function homeAssistantURL(address) {
+  const raw = address.trim();
+  const destination = new URL(/^[a-z0-9.-]+\.ui\.nabu\.casa\/?$/i.test(raw) ? "https://"+raw : raw);
+  if (
+    destination.protocol !== "https:" ||
+    destination.username ||
+    destination.password ||
+    !["/", "/octadrive/app.html", "/octadrive/"].includes(destination.pathname) ||
+    destination.search ||
+    (destination.hash && destination.hash !== "#connect")
+  )
+    throw Error();
+  return destination.origin + "/octadrive/app.html#connect";
+}
 
-const readTokens = () => {
-  try {
-    return JSON.parse(localStorage.getItem("hassTokens"));
-  } catch {
-    return null;
+async function signIn() {
+  if (!hosted) {
+    try {
+      const target = homeAssistantURL($("server").value);
+      const host = new URL(target).hostname;
+      if ($("connection")?.value === "vpn" && !host.endsWith(".ts.net"))
+        return notify("Enter your Tailscale Serve HTTPS address ending in .ts.net.");
+      if ($("connection")?.value === "remote" && !host.endsWith(".ui.nabu.casa"))
+        return notify("Use your Nabu Casa remote URL ending in .ui.nabu.casa. For a custom domain select Home Assistant HTTPS.");
+      if (window.confirm("Open your Home Assistant sign-in at " + new URL(target).origin + "?"))
+        location.assign(target);
+    } catch {
+      notify("Use the full HTTPS address of your Home Assistant server.");
+    }
+    return;
   }
-};
-
-let fresh; // access token refreshed by this page only
-async function accessToken() {
-  const saved = readTokens();
-  if (!saved?.refresh_token) throw new Error("Not signed in");
-  if (saved.expires > Date.now() + 30000) return saved.access_token;
-  if (fresh && fresh.expires > Date.now() + 30000) return fresh.token;
-  const response = await fetch(new URL("auth/token", base), {
-    method: "POST",
-    cache: "no-store",
-    body: new URLSearchParams({
-      client_id: saved.clientId,
-      grant_type: "refresh_token",
-      refresh_token: saved.refresh_token,
-    }),
+  if (location.protocol !== "https:" || window.top !== window.self) {
+    connectionMessage = "Open this app directly over HTTPS. Check your Nabu Casa remote URL.";
+    return render();
+  }
+  const verifier = randomKey(),
+    state = randomKey();
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
+  sessionStorage.setItem("octadrive-auth", JSON.stringify({ state, verifier, at: Date.now() }));
+  const query = new URLSearchParams({
+    client_id: clientId,
+    redirect_uri: callbackUrl,
+    state,
+    code_challenge: encodeURL(new Uint8Array(digest)),
+    code_challenge_method: "S256",
   });
-  if (!response.ok) throw new Error("Sign-in expired");
-  const data = await response.json();
-  fresh = { token: data.access_token, expires: Date.now() + data.expires_in * 1000 };
-  return fresh.token;
+  location.assign("/auth/authorize?" + query);
 }
 
-// Minimal stand-in for the `hass` object the card expects.
-const ha = {
-  user: { id: "this-browser" },
-  connected: true,
-  connection: {},
-  async fetchWithAuth(path, init = {}) {
-    const url = new URL(String(path).replace(/^\//, ""), base);
-    if (url.origin !== location.origin) throw new Error("Cross-origin request blocked");
-    const headers = new Headers(init.headers);
-    headers.set("Authorization", "Bearer " + (await accessToken()));
-    return fetch(url, { ...init, headers });
-  },
-  async callApi(method, path) {
-    const response = await this.fetchWithAuth("api/" + path, { method, cache: "no-store" });
-    if (!response.ok) throw new Error("Home Assistant rejected the request");
-    return response.json();
-  },
-};
-
-if (!readTokens()?.refresh_token) {
-  status.replaceChildren(
-    "Sign in to Home Assistant first, then ",
-    Object.assign(document.createElement("a"), { href: "../", textContent: "open this page again" }),
-    ".",
-  );
-} else {
-  status.remove();
-  const card = document.createElement("octadrive-garage");
-  card.setConfig({});
-  document.body.append(card);
-  card.hass = ha;
-
-  // #connect scrolls to the sign-in button. It never clicks it for you.
-  const reveal = () => {
-    if (location.hash !== "#connect") return;
-    let tries = 0;
-    const timer = setInterval(() => {
-      const button = [...card.shadowRoot.querySelectorAll("button")].find(
-        (b) => b.textContent === "Connect MG iSMART",
-      );
-      if (button) {
-        button.scrollIntoView({ block: "center" });
-        button.focus();
-      }
-      if (button || ++tries > 40) clearInterval(timer);
-    }, 500);
+async function tokenRequest(params) {
+  const response = await fetch("/auth/token", {
+    method: "POST",
+    body: new URLSearchParams({ ...params, client_id: clientId }),
+    redirect: "error",
+    cache: "no-store",
+  });
+  if (!response.ok) throw Error();
+  const token = await response.json();
+  if (!token.access_token || !token.expires_in) throw Error();
+  return {
+    access: token.access_token,
+    refresh: token.refresh_token || params.refresh_token,
+    until: Date.now() + token.expires_in * 1000,
   };
-  reveal();
-  addEventListener("hashchange", reveal);
 }
+
+async function api(path, options = {}) {
+  if (
+    !hosted ||
+    !auth ||
+    location.protocol !== "https:" ||
+    ![
+      "/api/octadrive/garage",
+      "/api/octadrive/artwork",
+      "/api/octadrive/garage?demo=1",
+    ].includes(path)
+  )
+    throw Error();
+  if (auth.until < Date.now() + 60000) {
+    const old = auth;
+    const next = await tokenRequest({
+      grant_type: "refresh_token",
+      refresh_token: old.refresh,
+    });
+    if (old !== auth) throw Error();
+    auth = next;
+  }
+  const response = await fetch(path, {
+    ...options,
+    headers: { "Content-Type": "application/json", Authorization: "Bearer " + auth.access },
+    cache: "no-store",
+    redirect: "error",
+  });
+  if (response.status === 401) {
+    auth = null;
+    notes.clear();
+    routes.clear();
+    liveCars = [];
+    throw Error();
+  }
+  return response;
+}
+
+let sample = false;
+async function sync(firstLogin = false) {
+  const current = auth;
+  const requestedDemo = sample;
+  try {
+    const response = await api("/api/octadrive/garage" + (sample ? "?demo=1" : ""));
+    if (!response.ok) throw Error();
+    const cars = await response.json();
+    if (!auth || auth !== current || requestedDemo !== sample) return;
+    liveCars = cars.filter((c) => !c.driverOnly && !!c.demo === sample);
+    if (firstLogin && !cars.length && !sample) {
+      const demos = await api("/api/octadrive/garage?demo=1");
+      const available = demos.ok ? (await demos.json()).filter(c => c.demo === true) : [];
+      if (auth !== current || sample !== requestedDemo) return;
+      if (available.length) {
+        sample = true;
+        liveCars = available;
+      }
+    }
+    if (garage.active >= liveCars.length) garage.active = 0;
+    lastSync = Date.now();
+    connectionMessage = liveCars.length
+      ? ""
+      : "No cars available. Configure the OctaDrive integration or try a demo profile.";
+  } catch {
+    liveCars = [];
+    connectionMessage = "Connection unavailable. Check Home Assistant or sign in again.";
+  }
+  render();
+}
+
+async function start() {
+  if (!hosted) return render();
+  tab = "Account";
+  const query = new URLSearchParams(location.search);
+  const launch = location.hash === "#connect";
+  history.replaceState(null, "", location.pathname);
+  try {
+    if (launch) return await signIn();
+    if (query.has("code")) {
+      const saved = JSON.parse(sessionStorage.getItem("octadrive-auth"));
+      sessionStorage.removeItem("octadrive-auth");
+      if (
+        !saved ||
+        !saved.state ||
+        saved.state !== query.get("state") ||
+        Date.now() - saved.at > 600000 ||
+        location.protocol !== "https:"
+      )
+        throw Error();
+      auth = await tokenRequest({
+        grant_type: "authorization_code",
+        code: query.get("code"),
+        code_verifier: saved.verifier,
+        redirect_uri: callbackUrl,
+      });
+      tab = "Home";
+      await sync(true);
+      if (auth) {
+        const signedIn = auth;
+        api("/api/octadrive/artwork").then(async response => {
+          if (!response.ok) return;
+          const images = await response.json();
+          if (auth !== signedIn) return;
+          Object.assign(art, images);
+          if (tab === "Home" && Object.keys(images).length) render();
+        }).catch(() => {});
+      }
+      return;
+    }
+  } catch {
+    connectionMessage = "Sign-in did not complete. Check your address, HTTPS and account.";
+  }
+  render();
+}
+
+async function signOut() {
+  const previous = auth;
+  auth = null;
+  sample = false;
+  garage.active = 0;
+  for (const key of Object.keys(art)) delete art[key];
+  notes.clear();
+  routes.clear();
+  liveCars = [];
+  tab = "Account";
+  connectionMessage = "";
+  render();
+  if (previous && previous.refresh) {
+    try {
+      const response = await fetch("/auth/revoke", {
+        method: "POST",
+        body: new URLSearchParams({ token: previous.refresh }),
+        redirect: "error",
+      });
+      if (!response.ok) throw Error();
+    } catch {
+      notify("Signed out locally. Revoke this session in your Home Assistant profile.");
+    }
+  }
+}
+
+function mountControls() {
+  const root = $("management");
+  if (!root || !auth || sample) return;
+  const init = () => {
+    if (!root.isConnected || !auth) return;
+    const card = document.createElement("octadrive-garage");
+    card.setConfig({});
+    card.hass = {
+      user: { id: "current" },
+      connection: root,
+      connected: true,
+      callApi: async (method, path) => {
+        const r = await api("/api/" + path);
+        if (!r.ok) throw Error();
+        return r.json();
+      },
+      fetchWithAuth: api,
+    };
+    root.replaceChildren(card);
+  };
+  if (customElements.get("octadrive-garage")) return init();
+  const module = document.createElement("script");
+  module.src = "/octadrive/octadrive-card.js";
+  module.type = "module";
+  module.onload = init;
+  module.onerror = () => {
+    root.textContent = "Could not load the Home Assistant card.";
+  };
+  document.head.append(module);
+}
+const remoteLabels = {
+  start_charge: "Start charging",
+  stop_charge: "Stop charging",
+  start_ac: "Start A/C",
+  stop_ac: "Stop A/C",
+  defrost: "Front defrost",
+  ventilate: "Ventilate",
+  rear_on: "Rear heat on",
+  rear_off: "Rear heat off",
+  wheel_on: "Wheel heat on",
+  wheel_off: "Wheel heat off",
+};
+function liveControls(type) {
+  const car = liveCars[garage.active];
+  if (!car?.drivers || !car.target || car.paused || sample)
+    return "<p>Owner controls unavailable in this session.</p>";
+  const cmds = Object.keys(remoteLabels).filter(
+    (k) => k.endsWith("_charge") === (type === "charging"),
+  );
+  return (
+    '<section><h2>Remote controls</h2><p>Available on supported models. Verify the parked vehicle before use.</p><div class="flex">' +
+    cmds.map((k) => btn("remote-" + k, remoteLabels[k])).join("") +
+    "</div></section>"
+  );
+}
+async function remoteCommand(command) {
+  const car = liveCars[garage.active];
+  if (
+    !hosted ||
+    !auth ||
+    !car?.drivers ||
+    !car.target ||
+    sample ||
+    !Object.hasOwn(remoteLabels, command)
+  )
+    return;
+  const send = async (action, nonce) => {
+    const response = await api("/api/octadrive/garage", {
+      method: "POST",
+      body: JSON.stringify({ action, target: car.target, door: command, nonce }),
+    });
+    if (!response.ok) throw Error();
+    return response.json();
+  };
+  try {
+    const prepared = await send("prepare");
+    if (prepared.status !== "confirm" || !prepared.nonce)
+      return notify("Check your permissions and MG connection.");
+    if (
+      window.prompt(
+        remoteLabels[command] +
+          " on " +
+          car.model +
+          "? This requests a real vehicle action. Only continue when safely parked. Type SEND to confirm.",
+      ) !== "SEND"
+    )
+      return;
+    const result = await send("confirm", prepared.nonce);
+    await sync();
+    notify(
+      {
+        submitted: "Request submitted. Check the vehicle.",
+        wait: "Wait 30 seconds between requests.",
+        denied: "Request expired or denied.",
+      }[result.status] || "No confirmation. Check the vehicle before retrying.",
+    );
+  } catch {
+    notify("No confirmation. Check the vehicle before retrying.");
+  }
+}
+function escapeText(text) {
+  return String(text).replace(
+    /[&<>"']/g,
+    (k) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[k],
+  );
+}
+function liveHistory() {
+  const events = liveCars[garage.active]?.activity || [];
+  return (
+    "<section><h2>Activity</h2>" +
+    (events
+      .map((e) =>
+        row(
+          escapeText(e.driver) + " · " + escapeText(e.action),
+          new Date(e.time).toLocaleString("en-GB"),
+          escapeText(e.result),
+        ),
+      )
+      .join("") || "<p>No activity in this session.</p>") +
+    "</section>" +
+    liveReport()
+  );
+}
+
+// A deterministic clock makes overnight charging and permission expiry testable.
+const drivers = ["You", "Dad", "Guest"];
+const permissions = ["view", "doors", "climate", "charge"];
+function vehicle(name, trim, owner, capacity, soc, range) {
+  const grants = drivers.map((_, id) => ({
+    until: Infinity,
+    view: id !== 2,
+    doors: false,
+    climate: false,
+    charge: false,
+  }));
+  return {
+    name,
+    trim,
+    owner,
+    capacity,
+    soc,
+    range,
+    get miles() {
+      return (this.soc * this.range) / 100;
+    },
+    grants,
+    locked: true,
+    air: false,
+    cabin: 12,
+    target: 21,
+    plug: true,
+    charging: false,
+    mode: "Manual",
+    windowStart: 30,
+    windowEnd: 330,
+    fan: false,
+    limit: 85,
+    voltage: 12.6,
+    online: true,
+    enabled: true,
+    connection: "Direct",
+    grid: 0,
+    solar: 0,
+    cost: 0,
+    log: [],
+    last: 0,
+    departure: false,
+    accessMG: [true, true, false],
+    fault: false,
+    sessions: [],
+  };
+}
+
+class Garage {
+  constructor() {
+    this.cars = [
+      vehicle("MG4", "2023 Trophy", 0, 64, 62, 250),
+      vehicle("IM6", "Launch Edition", 1, 100, 72, 300),
+    ];
+    this.active = 0;
+    this.user = 0;
+    this.now = 20 * 60;
+    this.peak = 26;
+    this.cheap = 7;
+    this.surplus = 3.6;
+    this.home = 0;
+    for (const c of this.cars) {
+      c.last = this.now;
+      this.record(c, "Vehicle connected", "System");
+    }
+  }
+  get car() {
+    return this.cars[this.active];
+  }
+  get hour() {
+    return Math.floor(this.now / 60) % 24;
+  }
+  get cheapNow() {
+    return this.hour < 6;
+  }
+  get rate() {
+    return this.cheapNow ? this.cheap : this.peak;
+  }
+  schedule(start, end, enabled) {
+    const c = this.car;
+    if (this.user !== c.owner || this.reason(c, "charge")) return false;
+    if (![start,end].every(t => Number.isInteger(t) && t>=0 && t<1440)) return false;
+    const length = (end-start+1440)%1440;
+    if (!length || length>720) return false;
+    c.windowStart=start;
+    c.windowEnd=end;
+    c.mode=enabled?"Window":"Manual";
+    this.record(c, enabled?"Charging window enabled":"Charging window disabled");
+    return true;
+  }
+  record(c, text, actor = drivers[this.user]) {
+    c.log.unshift({ time: this.now, actor, text });
+    c.log.length = Math.min(c.log.length, 80);
+  }
+  can(c, key, id = this.user) {
+    if (c.owner === id) return true;
+    const g = c.grants[id];
+    return !!(g && g.until > this.now && g.view && g[key]);
+  }
+  changeAccess(id, key, value) {
+    const c = this.car;
+    if (this.user !== c.owner || id === c.owner || !drivers[id]) return false;
+    const g = c.grants[id];
+    if (key === "until") {
+      if (![30, 60, 1440, Infinity].includes(value)) return false;
+      g.until = this.now + value;
+    } else if (permissions.includes(key)) {
+      if (value && key !== "view" && !this.can(c, "view", id)) return false;
+      if (value && g.until <= this.now) g.until = this.now + 60;
+      if (key === "view" && !value) for (const field of permissions) g[field] = false;
+      g[key] = !!value;
+    } else return false;
+    this.record(
+      c,
+      drivers[id] +
+        " · " +
+        (key === "until" ? "Access duration changed" : key + (value ? " granted" : " revoked")),
+    );
+    return true;
+  }
+  reason(c, key) {
+    if (!this.can(c, key)) return "Owner permission needed";
+    if (!c.enabled) return "Controls paused by owner";
+    if (!c.online) return "Vehicle offline";
+    if (c.connection === "MQTT") return "Read-only MQTT";
+    if (c.voltage < 12) return "12 V protection active";
+    if (!c.accessMG[this.user]) return "MG sharing required";
+    return "";
+  }
+  setCharging(c, on) {
+    if (c.charging === on) return;
+    if (on) c.start = { minute: this.now, kwh: c.grid + c.solar, cost: c.cost };
+    else {
+      c.sessions.unshift({
+        time: this.now,
+        minutes: this.now - c.start.minute,
+        kwh: c.grid + c.solar - c.start.kwh,
+        cost: c.cost - c.start.cost,
+      });
+      c.sessions.length = Math.min(c.sessions.length, 20);
+    }
+    c.charging = on;
+  }
+  command(key, value) {
+    const c = this.car;
+    if (!["doors", "climate", "charge", "temperature"].includes(key)) return "Unknown action";
+    const denied = this.reason(c, key === "temperature" ? "climate" : key);
+    if (denied) return denied;
+    let event;
+    if (key === "doors") {
+      c.locked = !!value;
+      event = c.locked ? "Doors locked" : "Doors unlocked";
+    } else if (key === "climate") {
+      c.air = !!value;
+      c.fan = false;
+      c.stopAir = this.now + 15;
+      event = c.air ? "Climate started" : "Climate stopped";
+    } else if (key === "temperature") {
+      c.target = Math.max(16, Math.min(28, value));
+      event = "Target set to " + c.target + " °C";
+    } else {
+      if (value && (!c.plug || c.fault || c.soc >= c.limit))
+        return "Check plug, charger and limit";
+      c.mode = "Manual";
+      this.setCharging(c, !!value);
+      event = value ? "Charging started" : "Charging stopped";
+    }
+    this.record(c, event);
+    return "";
+  }
+  emergency() {
+    const c = this.car;
+    if (this.user !== c.owner) return;
+    c.enabled = !c.enabled;
+    if (!c.enabled) {
+      for (const g of c.grants) g.doors = g.climate = g.charge = false;
+      c.mode = "Manual";
+      c.features = {};
+      c.departure = false;
+      c.air = false;
+      c.fan = false;
+      this.setCharging(c, false);
+    }
+    this.record(c, c.enabled ? "Controls enabled" : "Controls paused · grants cleared");
+  }
+  scenario(key) {
+    const c = this.car;
+    switch (key) {
+      case "network":
+        c.online = !c.online;
+        break;
+      case "gateway":
+        c.connection = c.connection === "Direct" ? "MQTT" : "Direct";
+        break;
+      case "low":
+        c.voltage = c.voltage < 12 ? 12.6 : 11.7;
+        break;
+      case "plug":
+        c.plug = !c.plug;
+        break;
+      case "fault":
+        c.fault = !c.fault;
+        break;
+      case "mg":
+        c.accessMG[this.user] = !c.accessMG[this.user];
+        break;
+      default:
+        return;
+    }
+    if (!c.plug || c.fault) this.setCharging(c, false);
+    if (c.online) c.last = this.now;
+    this.record(
+      c,
+      key === "low" && c.voltage < 12
+        ? "Low 12 V battery · protection active"
+        : key === "fault" && c.fault
+          ? "Charger fault · check connection"
+          : "Test changed · " + key,
+      "Simulator",
+    );
+  }
+  advance(minutes) {
+    for (let i = 0; i < minutes; i++) {
+      let solar = this.hour >= 9 && this.hour < 16 ? this.surplus : 0;
+      for (const c of this.cars) {
+        for (const [id, g] of c.grants.entries()) {
+          if (g.until === this.now + 1 && g.view) {
+            for (const k of permissions) g[k] = false;
+            this.record(c, drivers[id] + " access expired", "System");
+          }
+        }
+        const ready = !this.reason(c, "charge", c.owner);
+        if (c.online) c.last = this.now + 1;
+        if (this.now >= c.stopAir) c.air = c.fan = false;
+        if (c.departure && this.now % 1440 === 7 * 60 + 45 && ready) {
+          c.air = true;
+          c.stopAir = this.now + 15;
+          this.record(c, "Preheat for 08:00", "Schedule");
+        }
+        c.cabin += ((c.air ? c.target : 12) - c.cabin) * (c.air ? 0.25 : 0.02);
+        if (c.mode !== "Manual" && ready) {
+          const due = c.mode === "Window"
+            ? (this.now-c.windowStart+1440)%1440 < (c.windowEnd-c.windowStart+1440)%1440
+            : c.mode === "Overnight" ? this.cheapNow : solar >= 1.4;
+          const charge = due && c.plug && !c.fault && c.soc < c.limit;
+          if (charge !== c.charging) {
+            this.setCharging(c, charge);
+            this.record(
+              c,
+              charge ? "Scheduled charge started" : "Scheduled charge stopped",
+              "Schedule",
+            );
+          }
+        }
+        if (!c.charging) continue;
+        const power = c.mode === "Solar" ? Math.min(7, solar) : 7;
+        const kwh = Math.min(power / 60, (Math.max(0, c.limit - c.soc) * c.capacity) / 100);
+        const sun = Math.min(solar / 60, kwh);
+        solar -= sun * 60;
+        c.solar += sun;
+        const homeEnergy = Math.min(this.home, kwh - sun);
+        this.home -= homeEnergy;
+        const grid = Math.max(0, kwh - sun - homeEnergy);
+        c.grid += grid;
+        c.cost += (grid * this.rate) / 100;
+        c.soc += (kwh / c.capacity) * 100;
+        if (c.soc >= c.limit - 1e-8) {
+          c.soc = c.limit;
+          this.setCharging(c, false);
+          this.record(c, "Charge target reached", "System");
+        }
+      }
+      this.now++;
+    }
+  }
+}
+if (typeof module !== "undefined") module.exports = Garage;
+
+// The server never receives personal notes. Opening a backup requires its own passphrase.
+const notes = new Map();
+function recordKey() {
+  return hosted
+    ? "live:" + liveCars[garage.active].model
+    : "demo:" + garage.user + ":" + garage.active;
+}
+const routes = new Map();
+function journey() {
+  const key = recordKey();
+  if (!routes.has(key)) routes.set(key, {places:["",""], saved:[], distance:190, round:false});
+  return routes.get(key);
+}
+function tripAction(action, index) {
+  const r = journey();
+  r.places = r.places.map((_,i)=>$("place"+i).value.trim().slice(0,80));
+  r.distance = Number($("distance").value);
+  r.full = Number($("full").value);
+  if (action === "add" && r.places.length < 10) r.places.splice(-1,0,"");
+  if (action === "remove" && index>0 && index<r.places.length-1) r.places.splice(index,1);
+  if (action === "reverse") r.places.reverse();
+  if (action === "round") r.round = !r.round;
+  if (action === "save") {
+    if (!r.places.every(Boolean) || !(r.distance>=1 && r.distance<=3000))
+      return notify("Enter the stops and total one-way mileage first.");
+    r.saved.unshift({places:[...r.places], distance:r.distance, round:r.round});
+    r.saved.length = Math.min(20,r.saved.length);
+  }
+  if (action === "load" && r.saved[index]) {
+    const saved = r.saved[index];
+    Object.assign(r,saved,{places:[...saved.places]});
+  }
+  if (action === "delete") r.saved.splice(index,1);
+  render();
+}
+function trip(c) {
+  const r = journey();
+  return `<section>${r.places.map((p,i)=>`<label>${i===0?"From":i===r.places.length-1?"To":"Stop "+i}
+    <input id="place${i}" value="${escapeText(p)}" maxlength="80" placeholder="${i===0?"Starting point":"Choose a destination"}"></label>
+    ${i>0 && i<r.places.length-1 ? btn("route-remove-"+i,"Remove stop"):""}`).join("")}
+    <div class="flex">${btn("route-add","Add stop","",r.places.length>=10)}${btn("route-reverse","Reverse trip")}${btn("route-round",r.round?"Round trip ✓":"Round trip",r.round?"on":"")}</div>
+   <p>Estimate charging stops using the current range, a 15% reserve and 80% charge stops. No live routing.</p>
+   <label>One-way miles including stops<input id="distance" type="number" min="1" max="3000" value="${r.distance}"></label>
+   <label>Estimated range at 100% in miles<input id="full" type="number" min="1" max="650" value="${r.full || Math.round(c.soc && c.miles ? (100 * c.miles) / c.soc : 250)}"></label>
+   ${btn("estimate", "Calculate", "primary")} ${btn("route-save","Save trip")}<div id="estimate"></div></section>
+   <section><h2>Saved trips</h2><small>Up to 20 per car in this session</small>
+   ${r.saved.map((s,i)=>row(escapeText(s.places.join(" → ")),s.distance*(s.round?2:1)+" mi",btn("route-load-"+i,"Load")+btn("route-delete-"+i,"Delete"))).join("")}</section>`;
+}
+function estimateTrip(car) {
+  const distance = Number($("distance").value) * (journey().round ? 2 : 1),
+    full = Number($("full").value);
+  const out = $("estimate");
+  if (!(Number($("distance").value) >= 1 && Number($("distance").value) <= 3000 && full >= 1 && full <= 650 && car.soc != null)) {
+    out.textContent = "Check the distances and battery reading.";
+    return;
+  }
+  const firstLeg = Math.max(0, (car.soc / 100 - 0.15) * full);
+  const stops = Math.max(0, Math.ceil((distance - firstLeg) / (0.65 * full)));
+  const arrival = stops
+    ? 80 - (100 * (distance - firstLeg - (stops - 1) * 0.65 * full)) / full
+    : car.soc - (distance / full) * 100;
+  out.innerHTML =
+    row(
+      "Suggested charging stops",
+      "First charge within " + Math.floor(firstLeg) + " mi",
+      String(stops),
+    ) + row("Estimated arrival", "Assumes constant efficiency", Math.round(arrival) + "%");
+}
+const recordTypes = ["Charge", "Service", "Expense", "Reminder", "Saved place"];
+function records() {
+  const list = notes.get(recordKey()) || [];
+  const total = list.reduce((sum, r) => sum + r.amount, 0);
+  return `<section><h2>Ownership</h2>
+ <p>Local session only. Export an encrypted copy before closing or refreshing this page.</p>
+ ${select("kind", recordTypes, 0, "Type")}
+ <input id="title" maxlength="100" aria-label="Description" placeholder="Description or location">
+ <input id="date" type="date" aria-label="Date" value="${new Date().toISOString().slice(0, 10)}">
+ <input id="amount" type="number" min="0" max="100000" step=".01" placeholder="Cost in £" aria-label="Cost">
+ <input id="power" type="number" min="0" max="1000" step=".1" placeholder="Energy in kWh" aria-label="Energy">
+ ${btn("addrecord", "Add entry", "primary")}</section>
+ <section><h2>Records · ${money(total)}</h2>
+ ${list.map((r, i) => row(escapeText(r.title), r.date + " · " + recordTypes[r.kind] + " · " + money(r.amount) + (r.power ? " · " + r.power + " kWh" : ""), btn("remove-" + i, "Delete", "quiet"))).join("") || "<p>No records yet</p>"}
+ </section><section><h2>Encrypted backup</h2><p>Keep the passphrase separately. Import replaces the entries for this profile.</p>
+ <input id="pass" type="password" placeholder="Backup passphrase · 12+ characters" autocomplete="off">
+ <div class="bar">${btn("backup", "Create backup")}${btn("restore", "Restore")}</div>
+ <textarea id="backupText" aria-label="Encrypted backup" placeholder="Copy or paste the encrypted text here"></textarea></section>`;
+}
+function validEntry(r) {
+  return (
+    r &&
+    typeof r.title === "string" &&
+    r.title.length > 0 &&
+    r.title.length <= 100 &&
+    typeof r.date === "string" &&
+    /^\d{4}-\d{2}-\d{2}$/.test(r.date) &&
+    Number.isInteger(r.kind) &&
+    !!recordTypes[r.kind] &&
+    Number.isFinite(r.amount) &&
+    r.amount >= 0 &&
+    r.amount <= 100000 &&
+    Number.isFinite(r.power) &&
+    r.power >= 0 &&
+    r.power <= 1000
+  );
+}
+function addRecord() {
+  const entry = {
+    title: $("title").value.trim(),
+    date: $("date").value,
+    kind: Number($("kind").value),
+    amount: Number($("amount").value),
+    power: Number($("power").value),
+  };
+  if (!validEntry(entry)) return notify("Check the description, date and amounts.");
+  const list = notes.get(recordKey()) || [];
+  if (list.length >= 300) return notify("Maximum of 300 records per vehicle.");
+  notes.set(recordKey(), [entry, ...list]);
+  render();
+}
+async function backup(restore) {
+  const key = recordKey(),
+    field = $("backupText");
+  const phrase = $("pass").value;
+  $("pass").value = "";
+  if (phrase.length < 12) return notify("Use a passphrase of at least 12 characters.");
+  const encoder = new TextEncoder();
+  try {
+    if (field.value.length > 500000) throw Error();
+    const data = restore
+      ? Uint8Array.from(atob(field.value.trim()), (c) => c.charCodeAt(0))
+      : null;
+    const salt = restore ? data.slice(0, 16) : crypto.getRandomValues(new Uint8Array(16));
+    const iv = restore ? data.slice(16, 28) : crypto.getRandomValues(new Uint8Array(12));
+    const base = await crypto.subtle.importKey("raw", encoder.encode(phrase), "PBKDF2", false, [
+      "deriveKey",
+    ]);
+    const secret = await crypto.subtle.deriveKey(
+      { name: "PBKDF2", salt, iterations: 600000, hash: "SHA-256" },
+      base,
+      { name: "AES-GCM", length: 256 },
+      false,
+      ["encrypt", "decrypt"],
+    );
+    if (!field.isConnected) return;
+    if (restore) {
+      const plain = await crypto.subtle.decrypt(
+        { name: "AES-GCM", iv },
+        secret,
+        data.slice(28),
+      );
+      const list = JSON.parse(new TextDecoder().decode(plain));
+      if (!Array.isArray(list) || list.length > 300 || !list.every(validEntry)) throw Error();
+      if (field.isConnected && window.confirm("Replace records for this vehicle?")) {
+        notes.set(key, list);
+        render();
+      }
+    } else {
+      const encrypted = await crypto.subtle.encrypt(
+        { name: "AES-GCM", iv },
+        secret,
+        encoder.encode(JSON.stringify(notes.get(key) || [])),
+      );
+      field.value = btoa(
+        Array.from([...salt, ...iv, ...new Uint8Array(encrypted)], (v) =>
+          String.fromCharCode(v),
+        ).join(""),
+      );
+      field.select();
+      notify("Copy and save the selected encrypted text.");
+    }
+  } catch {
+    notify("Check the backup, passphrase and secure browser support.");
+  }
+}
+
+const catalogue = [
+  ["MG4", "mg4hero"],
+  ["IM6", "mgim6hero"],
+  ["MG4 Updated", "mg4updatedhero"],
+  ["MG4 Urban", "mg4urbanhero"],
+  ["MG4 XPower", "mg4xpowerhero"],
+  ["MG3", "mg3hero"],
+  ["MG5", "mg5hero"],
+  ["MG HS", "mghshero"],
+  ["IM5", "mgim5hero"],
+  ["MGS5", "mgs5hero"],
+  ["MGS6", "mgs6hero"],
+  ["MG ZS", "mgzshero"],
+  ["MG ZS Hybrid", "mgzshybridhero"],
+  ["Marvel R", "marvelrhero"],
+  ["Windsor", "windsorhero"],
+  ["Comet", "comethero"],
+  ["Cyberster", "cybersterhero"],
+];
+function initialState() {
+  const g = new Garage();
+  g.cars[0].soc = 53;
+  g.cars[0].cabin = 19;
+  g.cars[0].limit = 80;
+  g.setCharging(g.cars[0], true);
+  g.cars[0].range = 281;
+  g.cars[1].soc = 86;
+  g.cars[1].limit = 95;
+  g.setCharging(g.cars[1], true);
+  for (const c of g.cars) {
+    c.art = c.owner === 0 ? 2 : 1;
+    c.black = true;
+    c.features = {};
+  }
+  return g;
+}
+const paths = {
+  Home: "M3 11 12 3l9 8M5 10v11h5v-6h4v6h5V10",
+  Vehicle: "M3 11h18v8H3zM4 11l3-6h10l3 6M6 19v2m12-2v2M6 15h2m8 0h2",
+  Charging: "M14 2 4 14h7l-1 8 10-12h-7z",
+  Trips: "M6 7v10a3 3 0 0 0 6 0V7a3 3 0 0 1 6 0v10M4 5a2 2 0 1 0 4 0a2 2 0 1 0-4 0M16 19a2 2 0 1 0 4 0a2 2 0 1 0-4 0",
+  Activity: "M3 12a9 9 0 1 0 3-6l-3 3m0-5v5h5m4-2v6l4 2",
+  Account:
+    "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M15 9a3 3 0 1 1-6 0 3 3 0 0 1 6 0M6 18q6-8 12 0",
+  Battery: "M7 5h10v16H7zM10 2h4M10 10h4m-4 4h4",
+  Range: "M3 10 21 3l-7 18-3-8z",
+  Cabin: "M10 14V5a2 2 0 0 1 4 0v9a4 4 0 1 1-4 0M12 16v2",
+  Lock: "M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0v3M12 14v3",
+  Key: "M11 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0h10m-3 0v3m-3-3v2",
+  Fan: "M12 12C-1 2 21-3 14 10C24 1 28 22 14 14C24 26 1 26 10 14C-1 24-2 1 12 12Z",
+};
+function icon(key) {
+  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[key]}"/></svg>`;
+}
+function carArt(c) {
+  const index = c.art;
+  const name = catalogue[index][1];
+  return art[name]
+    ? `<img alt="${catalogue[index][0]}" src="${art[name]}">`
+    : `<div class="modelBadge">${icon("Vehicle")}<h1>${escapeText(c.model || catalogue[index][0])}</h1><small>OctaDrive</small></div>`;
+}
+function tile(id, ico, title, sub, disabled = false) {
+  return `<button class="tile" data-action="${id}" ${disabled ? "disabled" : ""}>${icon(ico)}<span><b>${title}</b><small>${sub}</small></span></button>`;
+}
+function summary(c) {
+  const metric = (key, value, unit) =>
+    `<div><small>${icon(key)}${key}</small><b>${value == null ? "—" : Math.round(value)}<span>${unit}</span></b></div>`;
+  return `<div class="readings">${metric("Battery", c.soc, "%")}${metric("Range", c.miles, " mi")}${metric("Cabin", c.cabin, " °C")}</div>`;
+}
+function home(c) {
+  const denied = hosted ? "" : garage.reason(c, "doors");
+  return `<div class="hero ${c.black ? "black" : ""}">${carArt(c)}</div>${summary(c)}
+ <div class="dashboard">
+ <button class="tile tall" aria-label="Climate" data-action="tab-Climate"><div class="line">${icon("Fan")}<span>›</span></div>
+ <strong>${c.cabin == null ? "—" : Math.round(c.cabin) + "°"}</strong>
+ <div class="line"><small>${hosted ? "Climate" : c.air ? "Climate running" : "☁ 5° outside"}</small>${icon("Cabin")}</div></button>
+ ${tile(hosted ? "tab-Manage" : "door", "Lock", hosted ? "Door controls" : c.locked ? "Unlock car" : "Lock car", denied || (c.locked == null ? "Check status" : c.locked ? "Locked" : "Unlocked"), !!denied)}
+ ${tile("tab-Key", "Key", "Keyless start", "Bluetooth key · Unavailable")}
+ </div>
+ <button class="route" data-action="tab-Location"><span>Vehicle location</span><b>${icon("Vehicle")}</b></button>
+ <p style="text-align:center">${hosted ? "Location unavailable" : "No vehicle connected"}</p>`;
+}
+function vehicleView(c) {
+  return `<section><h2>Vehicle & equipment</h2>${summary(c)}
+ ${row("Doors", c.locked == null ? "No reading" : c.locked ? "Locked" : "Unlocked", icon("Lock"))}
+ ${hosted ? "" : row("12 V battery", c.voltage < 12 ? "Protection active" : "Normal", c.voltage + " V") + row("Tyre pressure", "Front / rear", "2.5 / 2.4 bar")}
+ </section><section>${row("Ownership", "Service, places and costs", btn("tab-Records", "View ›"))}${row("Vehicle artwork", catalogue[c.art][0], btn("tab-Gallery", "All models ›"))}
+ ${row("Exterior", "Display finish", btn("black", c.black ? "Black" : "Original"))}</section>
+ ${art.vehiclestatuscabin ? `<div class="cabin"><img alt="Cabin overview" src="${art.vehiclestatuscabin}"></div>` : ""}`;
+}
+function climate(c) {
+  const blocked = hosted || !!garage.reason(c, "climate");
+  const images = c.front ? "cabinclimatefront" : "cabinclimate";
+  const layer = (name, x, y, w) =>
+    art[images + name]
+      ? `<img alt="" class="layer" style="left:${x}%;top:${y}%;width:${w}%" src="${art[images + name]}">`
+      : "";
+  const layouts = {
+    seatleft: [24, 44, 21],
+    seatright: [55, 43, 21],
+    wheel: [55, 33, 16],
+    windscreen: [26, 23, 47],
+    rear: [28, 78, 43],
+  };
+  const zones = Object.keys(layouts).filter((k) => !c.front || k !== "rear");
+  const names = {
+    seatleft: "Left seat",
+    seatright: "Right seat",
+    wheel: "Wheel",
+    windscreen: "Defrost",
+    rear: "Rear",
+  };
+  return `<div class="bar">${btn("tab-Climate", "‹ Climate")}<h1>Climate controls</h1>${btn("front", c.front ? "Full" : "Front")}</div>
+ ${hosted ? liveControls("climate") : `<div class="controls">${btn("air", c.air ? "AC on" : "AC", c.air ? "on" : "", blocked)}${btn("fan", "Fan only", c.fan ? "on" : "", blocked)}${btn("minus", "−", "", blocked || c.target <= 16)}<strong>${c.target}°</strong>${btn("plus", "+", "", blocked || c.target >= 28)}<small>Inside<br>${Math.round(c.cabin)} °C</small></div>`}
+ <div class="cabin">
+ ${art[images + "base"] ? `<img alt="Climate controls" src="${art[images + "base"]}">` : ""}
+ ${c.air ? (c.cabin < c.target ? layer("warm", 23, 32, 54) : layer("cool", 19, 32, 61)) : ""}
+ ${zones.map((k) => (c.features[k] ? layer(k, ...layouts[k]) : "")).join("")}
+ ${
+   hosted
+     ? ""
+     : zones
+         .map((k) => {
+           const [x, y, w] = layouts[k];
+           return `<button data-action="zone-${k}" style="left:${x + w / 2}%;top:${y + 5}%" class="${c.features[k] ? "on" : ""}" ${blocked ? "disabled" : ""}>${names[k]}</button>`;
+         })
+         .join("")
+ }
+ </div>
+ ${hosted ? "" : `<section>${row("Ready by 08:00", "Start climate at 07:45", btn("depart", c.departure ? "On" : "Off", c.departure ? "on" : "", blocked || c.owner !== garage.user))}</section>`}`;
+}
+function settings() {
+  return `<section><h2>Home Assistant</h2>
+ ${
+   auth
+     ? `<p>Signed in · ${sample ? "Home Assistant demo" : "Connected garage"}</p><div class="bar">${btn("tab-Manage", "Manage profiles")}${btn("signout", "Sign out", "danger")}</div>${btn("sample", sample ? "Show connected cars" : "Show HA demo sensors")}`
+     : `<p>Use your own Home Assistant sign-in. You’ll need the OctaDrive Alpha 2 integration with HTTPS.</p>
+ ${hosted ? "" : `<label>Connection
+ <select id="connection" style="display:block;width:100%"><option value="remote">Nabu Casa · Home Assistant Cloud</option><option value="direct">Home Assistant HTTPS</option><option value="vpn">Tailscale Serve</option></select></label>
+ <p id="connectionHelp">Paste the remote URL from Home Assistant Cloud. No port forwarding or VPN is needed.</p>
+ <input type="url" id="server" aria-label="Home Assistant URL" placeholder="https://….ui.nabu.casa" autocomplete="off">
+ <details><summary>Connect away from home</summary>
+ <p>For private access, turn on Tailscale on this device. Enter the full HTTPS address from Tailscale Serve. Leave off /octadrive and the local port. Keep Funnel disabled.</p>
+ <p>You can also use the remote HTTPS address from your Home Assistant subscription. Check the address in your browser before signing in.</p></details>`}
+ ${btn("login", "Sign in with Home Assistant", "primary")}`
+ }
+ <p>${connectionMessage}</p></section>
+ ${
+   hosted
+     ? ""
+     : `<section><h2>Test garage</h2>
+ ${row("Driver", "Switch accounts", select("user", drivers, garage.user, "Driver"))}
+ ${row("Test clock", time(garage.now), "")}<div class="flex">${btn("time-15", "+15m")}${btn("time-30", "+30m")}${btn("time-480", "+8h")}</div>
+ ${row("Test conditions", "Network, MG sharing and 12 V", btn("tab-Test", "Open ›"))}
+ ${row("Artwork", "All 17 vehicle models", btn("tab-Gallery", "Browse ›"))}
+ </section>`
+ }
+ <p>OctaDrive Alpha 2 · Independent companion</p>`;
+}
+function gallery(c) {
+  return `<div class="bar">${btn("tab-Home", "‹ Home")}<h2>Vehicle artwork</h2></div>
+ <p>Changes the picture only. The vehicle profile is unchanged.</p>
+ <div class="tiles">${catalogue.map(([title, key], i) => `<button data-action="art-${i}" class="tile ${c.art === i ? "on" : ""}" style="display:block;padding:6px;text-align:center"><img style="width:100%;pointer-events:none" src="${art[key] || ""}" alt="">${title}</button>`).join("")}</div>`;
+}
+const preferences = {};
+function liveModel() {
+  const data = liveCars[garage.active];
+  if (!data) return null;
+  const label = escapeText(data.model);
+  const values = data.readings;
+  const pref = (preferences[label] ??= {});
+  const im6 = label.includes("IM6");
+  const c = { art: im6 ? 1 : 0, black: true, features: {}, ...pref, model: label };
+  for (const [field, item] of Object.entries(values))
+    c[field === "battery" ? "soc" : field === "range" ? "miles" : field] = item.value;
+  c.charging = values.charging?.value;
+  return c;
+}
+function liveReport() {
+  const data = liveCars[garage.active];
+  const names = {
+    battery: "Battery",
+    range: "Range",
+    cabin: "Cabin",
+    locked: "Doors locked",
+    charging: "Charging",
+  };
+  return `<section><h2>Last report</h2>${
+    Object.entries(data.readings)
+      .map(([key, item]) =>
+        row(
+          names[key],
+          new Date(item.updated).toLocaleString("en-GB"),
+          typeof item.value === "boolean" ? (item.value ? "Yes" : "No") : item.value,
+        ),
+      )
+      .join("") || "No reported values"
+  }</section>`;
+}
+
+function render() {
+  if (hosted && !auth) {
+    $("screen").innerHTML = '<div class="login"><h1>OctaDrive</h1><p>'+escapeText(location.host)+'</p>'+settings()+'</div>';
+    return;
+  }
+  const g = garage,
+    c = hosted ? liveModel() : g.car;
+  if (!c && (!auth || tab !== "Manage")) tab = "Account";
+  const isVisible = c && (hosted || g.can(c, "view"));
+  const labels = hosted
+    ? liveCars.map((v) => escapeText(v.model))
+    : ["MG4 Trophy", "IM6 Launch Edition"];
+  const status = !isVisible
+    ? ""
+    : c.online === false
+      ? "Offline"
+      : c.charging
+        ? "Charging"
+        : c.locked
+          ? "Locked"
+          : c.locked === false
+            ? "Unlocked"
+            : "Saved status";
+  const output = {
+    Home: () => home(c),
+    Vehicle: () => statusScreen(c, labels),
+    Equipment: () => btn("tab-Vehicle","‹ Vehicle") + vehicleView(c),
+    Key: () => btn("tab-Home","‹ Home") + "<section><h2>Keyless start</h2><p>Bluetooth key pairing is unavailable in this build.</p></section>",
+    Location: () => btn("tab-Home","‹ Home") + "<section><h2>Vehicle location</h2><p>Address unavailable. This build does not request GPS coordinates.</p>" + btn("tab-Trips","Trip planner") + "</section>",
+    Trips: () => tripScreen(c),
+    Charges: () => btn("tab-Charging","‹ Charging") + chargeHistory(c),
+    Plan: () => btn("tab-Charging","‹ Charging") + (hosted ? liveReport() : energy(c)),
+    Tariff: () => btn("tab-Charging","‹ Charging") + (hosted ? liveReport() : energy(c)),
+    Charging: () => chargingScreen(c),
+    Summary: () => btn("tab-Vehicle","‹ Vehicle") + (hosted ? liveReport() : summary(c) + vehicleView(c)),
+    Climate: () => climateOverview(c),
+    Controls: () => climate(c),
+    Schedule: () => chargingWindow(c),
+    Automations: () => automations(c),
+
+    Activity: () => tripTabs() + (hosted
+        ? liveHistory()
+        : `<section><div class="bar"><h2>Activity</h2>${g.user === c.owner ? btn("clear", "Clear") : ""}</div>${c.log.map((e) => row(e.text, e.actor, "<small>" + time(e.time) + "</small>")).join("") || "<p>History cleared</p>"}</section>`),
+    Records: () => btn("tab-Vehicle","‹ Vehicle") + records(),
+    Trip: () => trip(c),
+    Access: () => (hosted ? output.Manage() : access(c)),
+    Account: () => accountScreen(c,labels),
+    Login: () => settings() + (hosted ? "" : btn("preview","Explore with sample data")),
+    Test: tests.bind(null, c),
+    Gallery: () => gallery(c),
+    Manage: () =>
+      sample ? "<p>Demo sensors are read-only.</p>" : '<div id="management"></div>',
+  };
+  if (tab === "Login") { $("screen").innerHTML = output.Login(); return; }
+  $("screen").innerHTML = `
+ <div class="sample">${hosted ? (auth ? (sample ? "HA demo sensors" : "Home Assistant · Alpha") : "OctaDrive · Alpha") : "Sample data · no car connected"}
+ ${hosted && auth ? btn("refresh", "Refresh") : hosted ? "" : btn("tab-Login", "Exit preview")}</div>
+ ${
+   c && tab === "Home"
+     ? `<header><div><h1>OctaDrive</h1><small>${hosted ? labels[g.active] : "Updated · " + (g.now===c.last ? "just now" : (g.now-c.last)+" min ago")}</small></div>
+ ${status ? `<button data-action="tab-${c.charging ? "Charging" : "Vehicle"}" class="status">${icon(c.charging ? "Charging" : "Vehicle")}${status}</button>` : ""}</header>`
+     : ""
+ }
+ ${!isVisible && !["Test", "Account", "Manage"].includes(tab) ? "<section><h2>Private vehicle</h2><p>Ask the owner to share this vehicle.</p></section>" : output[tab]()}
+ <nav>${tabs.map((t) => `<button data-action="tab-${t}" aria-pressed="${t === tab || (t === "Trips" && tab === "Activity")}"><span>${icon(t)}</span>${t}</button>`).join("")}</nav>`;
+  if ($("mode")) {
+    $("mode").disabled = !!g.reason(c, "charge") || c.owner !== g.user;
+    for (const k of ["peak", "cheap", "surplus"]) $(k).disabled = c.owner !== g.user;
+    document.querySelector('[data-action="home"]').disabled = c.owner !== g.user;
+  }
+  mountControls();
+}
+let group = "Doors";
+const groups = ["Doors", "Windows", "Tyres", "Lights", "Interior"];
+function linkTo(page, label, glyph = "Vehicle") {
+  return `<button class="line menu" data-action="tab-${page}">${icon(glyph)}<span>${label}</span>›</button>`;
+}
+function statusScreen(c, labels) {
+  const sides = ["Passenger","Driver","Rear left","Rear right"];
+  const door = c.locked == null ? "Not reported" : c.locked ? "Locked" : "Unlocked";
+  const values = {
+    Doors: [["Central locking",door],["Parking brake"],["Boot","Closed"],["Bonnet"]],
+    Tyres: [], Windows: [],
+    Lights: [["Headlights","Off"],["Side lights","Off"],["Hazards","Off"]],
+    Interior: [["Cabin",c.cabin == null ? null : c.cabin+" °C"],["12 V battery",c.voltage+" V"]]
+  };
+  const sideValue = hosted ? null : group === "Tyres" ? "2.5 bar" : group === "Lights" ? "Off" : group === "Interior" ? null : "Closed";
+  if (!["Lights","Interior"].includes(group)) values[group].push(...sides.map(name=>[name,sideValue]));
+  const corner = name => `<div>${icon("Vehicle")}<br>${sideValue || "—"}<small>${name}</small></div>`;
+  return `<h1>Vehicle</h1><div class="split"><div>
+    <div class="segments">${btn("panel-Doors","Status","on")}${btn("tab-Records","Ownership folder")}</div>
+    <h1>${labels[garage.active]}</h1><small>${hosted ? "Home Assistant" : "Sample readings"}</small>
+    <section class="quarters">${corner(sides[0])}${corner(sides[1])}
+    ${art.vehiclestatuscabin ? '<img alt="Cabin" src="'+art.vehiclestatuscabin+'">' : ""}
+    ${corner(sides[2])}${corner(sides[3])}</section>
+    <div class="flex">${groups.map(k=>btn("panel-"+k,k,k===group?"on":"")).join("")}</div>
+    <div class="bar">${btn("tab-Summary","Readings")}${btn("tab-Charging","Charging")}</div></div>
+    <div><h1>${group==="Doors"?"Doors & locks":group}</h1><section class="doors">
+    ${values[group].map(([key,v])=>`<div class="row">${icon(key==="Central locking"?"Lock":"Vehicle")}<div>${key}</div><span>${(hosted && !["Cabin","Central locking"].includes(key) ? null : v) ?? "Not reported"}</span></div>`).join("")}</section>
+    <p>Check the parking brake at the vehicle.</p>
+    <section>${linkTo("Equipment","Vehicle & equipment")}${linkTo("Summary","All reported data","Activity")}${linkTo("Location","Vehicle location","Range")}</section>
+    </div></div>`;
+}
+function chargeHistory(c) {
+  const manual=(notes.get(recordKey()) || []).filter(r=>r.kind===0)
+    .map(r=>row(escapeText(r.title),r.date,money(r.amount)));
+  const sessions=(c.sessions || []).map(s=>row("Home charge",time(s.time)+" · "+s.kwh.toFixed(2)+" kWh",money(s.cost)));
+  return "<section>"+([...sessions,...manual].join("") || "<p>No completed charges in this session.</p>")+linkTo("Records","Charging ledger","Charging")+"</section>";
+}
+function chargingScreen(c) {
+  const pct=c.soc == null ? "—" : Math.round(c.soc);
+  return `<div class="split"><div><h1>Charging</h1>
+    <div class="hero chargeArt ${c.black?"black":""}">${carArt(c)}</div>
+    <div class="bar"><span class="percent">${pct}<small style="display:inline">%</small></span>Battery</div>
+    <section>${c.soc==null?"":'<progress max="100" value="'+pct+'"></progress>'}
+    <h3>${c.charging==null?"Not reported":c.charging?"Charging now":"Idle"}</h3>
+    ${hosted?"":'<small>Target '+c.limit+'% · '+c.mode+'</small>'}</section>
+    ${hosted ? liveControls("charging") : btn("charge",c.charging?"■　Stop charging":"Start charging","chargeNow",!!garage.reason(c,"charge"))}
+    ${hosted ? liveReport() : '<section>'+linkTo("Schedule","Schedule","Activity")+row("This session",c.sessions.length+" charges",money(c.cost))+btn("tab-Charges","View breakdown ›")+'</section>'}
+    </div><div><div class="bar"><h2>Charges</h2>${btn("tab-Charges","See all")}</div>${chargeHistory(c)}
+    <h2>Tools & settings</h2><section>${linkTo("Records","Add a charge","Charging")}
+    ${hosted?"":linkTo("Plan","Charge plan","Activity")+linkTo("Tariff","Household tariff","Home")}</section>
+    </div></div>`;
+}
+function tripTabs() {
+  return `<h1>Trips</h1><div class="segments">${btn("tab-Trips","Trip planner",tab==="Trips"?"on":"")}${btn("tab-Activity","Activity",tab==="Activity"?"on":"")}</div>`;
+}
+function tripScreen(c) {
+  return `<div class="split"><div>${tripTabs()}${trip(c)}</div>
+    <div><h2>Before you leave</h2><section>${row("Departure battery","Last reading",c.soc==null?"—":Math.round(c.soc)+"%")}
+    ${linkTo("Charging","Charging","Charging")}</section></div></div>`;
+}
+function accountScreen(c,labels) {
+  const available=c && (hosted || garage.can(c,"view"));
+  return `<div class="split"><div><h1>Account</h1>
+  <input id="search" type="search" placeholder="Search settings and features" aria-label="Search settings and features">
+  ${c ? select("vehicle",labels,garage.active,"Vehicle"):""}
+  <div id="features">${available ? linkTo("Climate","Climate","Fan")+linkTo("Equipment","Vehicle & equipment")+linkTo("Gallery","Car appearance")+linkTo("Summary","Readings","Activity")+linkTo("Records","Ownership folder")+linkTo("Activity","Activity","Activity")+linkTo("Charging","Charging","Charging")+linkTo("Access","Who has access","Key"):""}
+  ${!hosted ? linkTo("Automations","Automations","Activity")+linkTo("Test","Test conditions"):""}</div></div>
+  <div><h1>Account & connection</h1>${settings()}</div></div>`;
+}
+
+function climateOverview(c) {
+  const inside = c.cabin == null ? "—" : Math.round(c.cabin)+"°";
+  const state = hosted ? "Not reported" : c.air ? "AC" : c.fan ? "Fan only" : "Off";
+  const outside = hosted ? "—" : "5°";
+  return `<div class="bar">${btn("tab-Home","‹ Home")}<h1>Climate</h1></div>
+  <div class="split"><div class="cabin" style="align-self:center">
+  ${art.cabinclimatebase ? '<img alt="Cabin" src="'+art.cabinclimatebase+'">' : icon("Fan")}
+  ${[["Defrost",50,23],["AC",50,39],["Wheel",78,41],["Passenger",25,57],["Driver",76,57],["Rear",50,79]].map(([name,x,y])=>`<button style="left:${x}%;top:${y}%;padding:6px" aria-label="${name}" data-action="tab-Controls">${icon(name==="AC"?"Fan":"Cabin")}</button>`).join("")}</div>
+  <div><p>Climate · ${state}</p><div class="bar"><div><span class="percent">${inside}</span><small>Inside</small></div><div>☁ ${outside}<small>Outside</small></div></div>
+  <section><h2>Cabin readings</h2>${row("Inside","",inside)}${row("Outside","",outside)}${row("Climate","",state)}</section>
+  ${btn("tab-Controls","Climate controls","chargeNow")}</div></div>`;
+}
+function chargingWindow(c) {
+  if (hosted) return liveReport();
+  const clock = minutes => time(minutes).split(" ").pop();
+  const blocked = c.owner!==garage.user || !!garage.reason(c,"charge");
+  const active = c.mode==="Window";
+  return `<div class="bar">${btn("tab-Charging","‹ Charging")}<h1>Charging schedule</h1></div>
+    <div class="split"><div><section><h1>☾ ${clock(c.windowStart)}–${clock(c.windowEnd)} ☀</h1><p>Sample · ${active?"On":"Off"}</p></section>
+    <h2>Phone automation</h2><section>${linkTo("Automations","Set up in Automations","Activity")}</section></div>
+    <div><h2>Car charging window</h2><section><p>Use the test clock. The window can cross midnight and last up to 12 hours.</p>
+    <label>Starts<input id="windowStart" type="time" value="${clock(c.windowStart)}"></label>
+    <label>Ends<input id="windowEnd" type="time" value="${clock(c.windowEnd)}"></label>
+    <div class="bar">${btn("window-on","Review action","primary",blocked)}${btn("window-off","Off","",blocked||!active)}</div>
+    <small>Changes take effect on the next simulated minute.</small></section></div></div>`;
+}
+function automations(c) {
+  return `<div class="bar">${btn("tab-Account","‹ Account")}<h1>Automations</h1></div><div class="split"><section>
+  <h2>Phone schedules</h2><p>Example only · Runs on the test clock</p></section><div>
+  <section>${row("Every day","Start climate", "07:45")}${row("Ready by","", "08:00")}
+  ${btn("depart",c.departure?"Turn off":"Add schedule","primary",hosted||c.owner!==garage.user||!!garage.reason(c,"climate"))}</section>
+  <p>Starts pause when the battery is low or the vehicle is offline.</p></div></div>`;
+}
+
+let garage = initialState();
+let tab = "Home";
+const $ = (id) => document.getElementById(id);
+const tabs = ["Home", "Vehicle", "Charging", "Trips", "Account"];
+const btn = (id, text, style = "", disabled = false) =>
+  `<button data-action="${id}" class="${style}" ${disabled ? "disabled" : ""}>${text}</button>`;
+const row = (label, detail, right) =>
+  `<div class="row"><div>${label}<small>${detail}</small></div>${right}</div>`;
+const time = (minutes) =>
+  "Day " +
+  (Math.floor(minutes / 1440) + 1) +
+  " · " +
+  String(Math.floor(minutes / 60) % 24).padStart(2, "0") +
+  ":" +
+  String(minutes % 60).padStart(2, "0");
+const money = (n) => "£" + n.toFixed(2);
+const select = (id, items, current, label) =>
+  `<select id="${id}" aria-label="${label}">${items.map((name, i) => `<option value="${i}" ${i === current ? "selected" : ""}>${name}</option>`).join("")}</select>`;
+function energy(c) {
+  const g = garage;
+  const blocked = !!g.reason(c, "charge") || g.user !== c.owner;
+  const plan = ["Manual", "Overnight", "Solar", "Window"];
+  const required = (Math.max(0, c.limit - c.soc) * c.capacity) / 100;
+  return `<div class="grid"><div><section><h2>Charge plan</h2>
+ ${row("Strategy", "Manual start overrides schedules", select("mode", plan, plan.indexOf(c.mode), "Charge strategy"))}
+ <div class="bar"><b>Charge limit</b><b class="highlight">${c.limit}%</b></div>
+ <input aria-label="Charge limit" id="limit" type="range" min="50" max="100" step="5" value="${c.limit}" ${blocked ? "disabled" : ""}>
+ <p>${required.toFixed(1)} kWh to target · ${Math.ceil((required / 7) * 60)} min at 7 kW</p>
+ ${row("Charge now", g.reason(c, "charge") || "Manual charging", btn("charge", c.charging ? "Stop" : "Start", "primary", !!g.reason(c, "charge")))}
+ </section><section><h2>Energy mix</h2>
+ ${row("Grid", c.grid.toFixed(2) + " kWh", "<b>" + money(c.cost) + "</b>")}
+ ${row("Solar", "Shared surplus, 09:00–16:00", c.solar.toFixed(2) + " kWh")}
+ ${row("Home battery", "Shared stored energy left", g.home.toFixed(1) + " kWh")}
+ </section></div><div><section><h2>Household tariff</h2>
+ <p>Sample UK rates. Overnight runs 00:00–06:00. Solar starts with 1.4 kW of surplus. Costs exclude losses and standing charges.</p>
+ ${row(
+   "Day rate",
+   "06:00–00:00",
+   select(
+     "peak",
+     [20, 26, 30, 40].map((v) => v + "p/kWh"),
+     [20, 26, 30, 40].indexOf(g.peak),
+     "Day rate",
+   ),
+ )}
+ ${row(
+   "Off-peak",
+   "00:00–06:00",
+   select(
+     "cheap",
+     [5, 7, 9, 12].map((v) => v + "p/kWh"),
+     [5, 7, 9, 12].indexOf(g.cheap),
+     "Night rate",
+   ),
+ )}
+ ${row(
+   "Solar surplus",
+   "Available during daylight",
+   select(
+     "surplus",
+     [0, 2, 3.6, 7].map((v) => v + " kW"),
+     [0, 2, 3.6, 7].indexOf(g.surplus),
+     "Solar power",
+   ),
+ )}
+ ${row("Home battery", "Simulate stored energy", btn("home", "Add 5 kWh"))}
+ </section><section><h2>Charging history</h2>
+ ${c.sessions.map((s) => row(time(s.time), s.minutes + " min · " + s.kwh.toFixed(2) + " kWh", money(s.cost))).join("") || "<p>No completed sessions yet.</p>"}</section></div></div>`;
+}
+
+function access(c) {
+  const g = garage;
+  if (c.owner !== g.user)
+    return `<section><h2>Your permissions</h2><p>Only ${drivers[c.owner]} can change sharing for this car.</p>${permissions.map((k) => row(k, "", g.can(c, k) ? "Allowed" : "Denied")).join("")}</section>`;
+  return `<section>${row("Emergency pause", "Stops simulated actions and clears shared controls.", btn("pause", c.enabled ? "Pause all" : "Resume", c.enabled ? "danger" : "primary"))}</section>
+ <div class="grid">${drivers
+   .map((name, id) => {
+     if (id === c.owner) return "";
+     const grant = c.grants[id];
+     const until = grant.until;
+     return `<section><h2>${name}</h2><p>${!grant.view ? "No access" : until === Infinity ? "Until revoked" : "Expires " + time(until)}</p>
+ ${permissions.map((k, i) => row(["Vehicle readings", "Lock and unlock", "Climate", "Charging"][i], "", btn("grant-" + id + "-" + k, grant[k] ? "Allowed" : "Off", grant[k] ? "on" : "", i > 0 && (!grant.view || !c.enabled)))).join("")}
+ <div class="bar">${btn("until-" + id + "-30", "30 min")}${btn("until-" + id + "-60", "1 hour")}${btn("until-" + id + "-1440", "24 hours")}</div>
+ <small>${c.accessMG[id] ? "MG access confirmed" : "Also needs MG sharing · change this in Test as this driver"}</small></section>`;
+   })
+   .join("")}</div>`;
+}
+
+function tests(c) {
+  return `<div class="grid"><section><h2>Test conditions</h2><p>These switches change the simulated environment for the selected vehicle.</p>
+ ${[
+   ["network", "Vehicle connection", c.online ? "Online" : "Offline"],
+   ["gateway", "Connection type", c.connection],
+   ["mg", "My MG permission", c.accessMG[garage.user] ? "Granted" : "Denied"],
+   ["low", "12 V battery", c.voltage + " V"],
+   ["plug", "Cable", c.plug ? "Connected" : "Unplugged"],
+   ["fault", "Charger", c.fault ? "Fault" : "Normal"],
+ ]
+   .map(([id, name, label]) => row(name, "", btn("test-" + id, label)))
+   .join("")}
+ </section><section><h2>Try a family handover</h2><ol>
+ <li>As You, open MG4 → Access. Allow Dad to use the doors for 30 minutes.</li>
+ <li>Switch to Dad. Unlock the MG4 and check Activity.</li>
+ <li>Advance 30 minutes. The shared car disappears until the owner shares it again.</li></ol>
+ <h2>Try overnight charging</h2><p>Reset, choose Overnight in Charging and advance eight hours. Check the battery, cost and activity log.</p>
+ ${btn("reset", "Reset both cars", "danger")}</section></div>`;
+}
+let toastTimer;
+function notify(text) {
+  const toast = $("toast");
+  clearTimeout(toastTimer);
+  toast.textContent = text;
+  toast.hidden = false;
+  toastTimer = setTimeout(() => {
+    toast.hidden = true;
+  }, 3300);
+}
+function ask(question, action) {
+  const modal = $("modal");
+  modal.innerHTML = `<section><h2 id="question">${question}</h2><p>This action only affects this local session.</p><div class="flex">${btn("cancel", "Cancel")}${btn("yes", "Confirm", "primary")}</div></section>`;
+  modal.hidden = false;
+  modal.querySelector("button").focus();
+  modal.onclick = (e) => {
+    const id = e.target.closest("[data-action]")?.dataset.action;
+    if (!id) return;
+    modal.hidden = true;
+    if (id === "yes") action();
+    render();
+  };
+}
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") $("modal").hidden = true;
+});
+$("screen").oninput = (e) => {
+  if (e.target.id !== "search") return;
+  const query = e.target.value.trim().toLowerCase();
+  for (const entry of $("features").children)
+    entry.hidden = !entry.textContent.toLowerCase().includes(query);
+};
+$("screen").onchange = (e) => {
+  const g = garage,
+    c = g.car,
+    k = e.target.id,
+    n = Number(e.target.value);
+  if (k === "connection") {
+    const [hint, placeholder] = {
+      direct: ["Use the HTTPS address of your own Home Assistant server.", "home.example.org"],
+      remote: ["Use the remote URL from your Home Assistant subscription. No VPN app or port forwarding required.", "example.ui.nabu.casa"],
+      vpn: ["Connect Tailscale on this device first. Use your private Serve address.", "home.example.ts.net"]
+    }[e.target.value];
+    $("connectionHelp").textContent = hint;
+    $("server").placeholder = "https://" + placeholder;
+    $("server").value = "";
+    return;
+  }
+  if (!["vehicle", "user", "mode", "limit", "peak", "cheap", "surplus"].includes(k)) return;
+  if (k === "vehicle") {
+    g.active = n;
+    tab = "Home";
+  } else if (hosted) return;
+  else if (k === "user") g.user = n;
+  else if (g.user === c.owner) {
+    if (k === "mode" && !g.reason(c, "charge")) {
+      c.mode = ["Manual", "Overnight", "Solar", "Window"][n];
+      g.setCharging(c, false);
+      g.record(c, "Strategy · " + c.mode);
+    }
+    if (k === "limit" && !g.reason(c, "charge")) {
+      c.limit = n;
+      if (c.soc >= n) g.setCharging(c, false);
+    }
+    if (k === "peak") g.peak = [20, 26, 30, 40][n];
+    if (k === "cheap") g.cheap = [5, 7, 9, 12][n];
+    if (k === "surplus") g.surplus = [0, 2, 3.6, 7][n];
+  }
+  render();
+};
+$("screen").onclick = (e) => {
+  const id = e.target.closest("[data-action]")?.dataset.action;
+  if (!id || !$("modal").hidden) return;
+  const [key, arg, field] = id.split("-"),
+    g = garage,
+    c = g.car;
+  let error;
+  if (key === "tab") {
+    tab = arg;
+    window.scrollTo(0, 0);
+    render();
+    if (arg === "Tariff") $("peak")?.scrollIntoView({block:"center"});
+    return;
+  }
+  if (key === "panel" && groups.includes(arg)) {
+    group = arg;
+    render();
+    document.querySelector(".doors")?.scrollIntoView({block:"center"});
+    return;
+  }
+  if (key === "preview") {
+    tab = "Home";
+    return render();
+  }
+  if (key === "login") return signIn();
+  if (key === "signout") return signOut();
+  if (key === "refresh") return sync();
+  if (key === "remote") return remoteCommand(arg);
+  if (key === "window" && !hosted) {
+    const start = $("windowStart").valueAsNumber / 60000;
+    const end = $("windowEnd").valueAsNumber / 60000;
+    if (![start,end].every(Number.isInteger) || start===end || (end-start+1440)%1440>720)
+      return notify("Choose a window of up to 12 hours.");
+    return ask(arg==="on"?"Enable this charging window?":"Disable scheduled charging?",()=>{
+      if (!g.schedule(start,end,arg==="on")) notify("Owner access and an active connection are required.");
+    });
+  }
+  if (key === "fan" && !hosted) {
+    const denied = g.reason(c,"climate");
+    if (denied) return notify(denied);
+    c.air = false;
+    c.fan = !c.fan;
+    c.stopAir = g.now+15;
+    g.record(c,c.fan?"Ventilation started":"Ventilation stopped");
+    return render();
+  }
+  if (key === "sample") {
+    sample = !sample;
+    tab = "Home";
+    return sync();
+  }
+  const selected = hosted ? liveModel() : c;
+  if (selected) {
+    const pref = hosted ? preferences[selected.model] : c;
+    if (key === "art") {
+      pref.art = Number(arg);
+      pref.black = false;
+      tab = "Home";
+      window.scrollTo(0, 0);
+    }
+    if (key === "front") pref.front = !selected.front;
+    if (key === "black") pref.black = !selected.black;
+  }
+  if (key === "route") return tripAction(arg,Number(field));
+  if (key === "estimate") return estimateTrip(selected);
+  if (key === "addrecord") return addRecord();
+  if (key === "backup" || key === "restore") return backup(key === "restore");
+  if (key === "remove")
+    return ask("Delete this entry?", () => notes.get(recordKey()).splice(Number(arg), 1));
+  if (hosted) return render();
+  if (key === "zone" && !g.reason(c, "climate")) {
+    c.features[arg] = !c.features[arg];
+    g.record(c, arg + " " + (c.features[arg] ? "on" : "off"));
+  }
+  if (key === "test") g.scenario(arg);
+  if (key === "time") {
+    const previous = c.log[0];
+    g.advance(Number(arg));
+    if (g.can(c, "view") && c.log[0] && previous !== c.log[0]) notify(c.log[0].text);
+  }
+  if (key === "reset")
+    return ask("Reset your test garage?", () => {
+      garage = initialState();
+      notes.clear();
+      routes.clear();
+      tab = "Home";
+    });
+  if (key === "grant") g.changeAccess(Number(arg), field, !c.grants[arg][field]);
+  if (key === "until") {
+    if (!g.can(c, "view", Number(arg))) notify("Enable vehicle readings first");
+    else g.changeAccess(Number(arg), "until", Number(field));
+  }
+  if (key === "pause") g.emergency();
+  if (key === "clear" && c.owner === g.user)
+    return ask("Clear activity and charging history?", () => {
+      c.log = [];
+      c.sessions = [];
+    });
+  if (key === "door") {
+    const locked = c.locked;
+    return ask((locked ? "Unlock " : "Lock ") + c.name + "?", () => {
+      const reason = g.command("doors", !locked);
+      notify(reason || c.log[0].text);
+    });
+  }
+  if (key === "charge") error = g.command("charge", !c.charging);
+  if (key === "air") error = g.command("climate", !c.air);
+  if (key === "plus" || key === "minus")
+    error = g.command("temperature", c.target + (key === "plus" ? 1 : -1));
+  if (key === "home" && g.user === c.owner) g.home += 5;
+  if (key === "depart" && g.user === c.owner && !g.reason(c, "climate"))
+    c.departure = !c.departure;
+  if (error) notify(error);
+  render();
+};
+start();
+
 </script>
 </body>
 </html>

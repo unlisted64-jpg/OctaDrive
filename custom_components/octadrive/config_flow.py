@@ -17,7 +17,14 @@ class OctaDriveFlow(config_entries.ConfigFlow, domain=DOMAIN):
     VERSION = 1
 
     async def async_step_user(self, user_input=None):
-        return self.async_show_menu(step_id="user", menu_options=["direct", "mqtt"])
+        return self.async_show_menu(step_id="user", menu_options=["demo", "direct", "mqtt"])
+
+    async def async_step_demo(self, user_input=None):
+        if user_input is None:
+            return self.async_show_form(step_id="demo", data_schema=vol.Schema({}))
+        await self.async_set_unique_id("simulator")
+        self._abort_if_unique_id_configured()
+        return self.async_create_entry(title="Demo garage", data={"demo": True})
 
     async def _users(self):
         return {
@@ -44,7 +51,13 @@ class OctaDriveFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 self._abort_if_unique_id_configured()
                 model = user_input["model"]
                 return self.async_create_entry(
-                    title=model, data={"model": model, "owner": owner, "viewers": viewers}
+                    title=model,
+                    data={
+                        "model": model,
+                        "owner": owner,
+                        "viewers": viewers,
+                        "sensors": model != DRIVER_ONLY and user_input.get("sensors", False),
+                    },
                 )
         return self.async_show_form(
             step_id="direct",
@@ -55,6 +68,7 @@ class OctaDriveFlow(config_entries.ConfigFlow, domain=DOMAIN):
                         {"options": [*MODELS, DRIVER_ONLY]}
                     ),
                     vol.Required("owner"): selector.SelectSelector({"options": options}),
+                    vol.Optional("sensors", default=False): selector.BooleanSelector(),
                     vol.Optional("viewers"): selector.SelectSelector(
                         {"multiple": True, "options": options}
                     ),
