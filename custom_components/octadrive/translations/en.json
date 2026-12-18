@@ -1,9 +1,9 @@
 {
-  "title": "OctaDrive (Beta)",
+  "title": "OctaDrive (Alpha)",
   "config": {
     "step": {
       "user": {
-        "title": "OctaDrive beta · Choose a connection",
+        "title": "OctaDrive alpha · Choose a connection",
         "menu_options": {
           "direct": "MG iSMART UK / EU · Direct",
           "mqtt": "Existing SAIC MQTT device"
