@@ -439,7 +439,7 @@ async def test_hacs_package(setup):
     manifest = json.loads((component / "manifest.json").read_text())
     assert manifest["domain"] == component.name
     assert hacs["name"] == manifest["name"]
-    assert manifest["version"] == "0.3.0a3"
+    assert manifest["version"] == "0.3.0a4"
     assert manifest["issue_tracker"].endswith("/issues")
     assert (component / "brand/icon.png").read_bytes().startswith(b"\x89PNG")
     hass, _, _ = setup
