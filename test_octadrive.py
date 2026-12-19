@@ -11,7 +11,30 @@ from homeassistant.helpers import entity_registry as er
 from custom_components import octadrive as od
 from custom_components.octadrive import direct
 from custom_components.octadrive.config_flow import OctaDriveFlow
+from custom_components.octadrive.drive_history import append_report
 from custom_components.octadrive.vehicle import MODELS, reading
+
+
+def test_history_records_only_newer_reports_and_ignores_odometer_resets():
+    state = {}
+
+    def reading_at(minute, charging, km, battery):
+        stamp = f"2026-01-01T00:{minute:02d}:00+00:00"
+        return {
+            field: {"value": value, "updated": stamp}
+            for field, value in (("charging", charging), ("odometer", km), ("battery", battery))
+        }
+
+    now = 1767227400
+    first = reading_at(1, True, 1000, 55)
+    assert append_report(state, first, now)
+    assert not append_report(state, first, now)
+    assert append_report(state, reading_at(11, False, 1000, 74), now)
+    assert append_report(state, reading_at(21, False, 1010, 72), now)
+    assert append_report(state, reading_at(24, False, 12, 72), now)
+    assert [event["kind"] for event in state["events"]] == ["distance", "charge"]
+    assert state["events"][0]["km"] == 10
+    assert (state["events"][1]["from"], state["events"][1]["to"]) == (55, 74)
 
 
 def entity(name, device):
@@ -347,6 +370,9 @@ async def test_door_grant_and_revocation(simulated):
         assert (await post(person, **LOGIN))["status"] == "connected"
 
     car, driver = hass.data["octadrive_sessions"].values()
+    hass.data["octadrive_history"][first.id] = NS(
+        events=lambda: [{"kind": "distance", "time": 1767227400, "km": 2.5}]
+    )
     driver.vin = "other_vehicle"
     car.api.unlock_vehicle = AsyncMock()
     driver.api.unlock_vehicle = AsyncMock(return_value=NS(failureType=0))
@@ -354,6 +380,8 @@ async def test_door_grant_and_revocation(simulated):
     req = request(hass, first)
     req.get = {od.KEY_HASS_USER: first, od.KEY_HASS_REFRESH_TOKEN_ID: first.id}.get
     profile = json.loads((await view.get(req)).body)[0]
+    assert profile["recordedHistory"][0]["km"] == 2.5
+    assert "recordedHistory" not in json.loads((await view.get(request(hass, second))).body)[0]
     grant = {"target": profile["target"], "driver": profile["drivers"][1]["key"]}
     door = {"target": profile["target"], "door": "unlock"}
     assert (await post(second, "prepare", **door))["status"] == "denied"
@@ -411,7 +439,7 @@ async def test_hacs_package(setup):
     manifest = json.loads((component / "manifest.json").read_text())
     assert manifest["domain"] == component.name
     assert hacs["name"] == manifest["name"]
-    assert manifest["version"] == "0.3.0a2"
+    assert manifest["version"] == "0.3.0a3"
     assert manifest["issue_tracker"].endswith("/issues")
     assert (component / "brand/icon.png").read_bytes().startswith(b"\x89PNG")
     hass, _, _ = setup
