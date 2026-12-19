@@ -46,5 +46,19 @@
       "already_configured": "This driver already has a direct profile or this MQTT device is already linked.",
       "no_users": "No active personal accounts found."
     }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Background vehicle history",
+        "description": "Home Assistant checks cached MG reports every ten minutes while the MG connection is active. Charging stops and odometer changes are stored locally for up to 90 days and shown only to the profile owner. Changing this setting reloads the profile and requires reconnecting MG iSMART.",
+        "data": {
+          "background_history": "Record charging and distance in the background"
+        }
+      }
+    },
+    "abort": {
+      "history_direct_only": "Background history is available for direct vehicle profiles."
+    }
   }
 }

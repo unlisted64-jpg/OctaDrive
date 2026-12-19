@@ -6,6 +6,7 @@ except ImportError:
     import voluptuous as vol
 
 from homeassistant import config_entries
+from homeassistant.core import callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import selector
 
@@ -15,6 +16,11 @@ from .vehicle import DOMAIN, FIELDS, MODELS
 
 class OctaDriveFlow(config_entries.ConfigFlow, domain=DOMAIN):
     VERSION = 1
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry):
+        return BackgroundHistoryOptions()
 
     async def async_step_user(self, user_input=None):
         return self.async_show_menu(step_id="user", menu_options=["demo", "direct", "mqtt"])
@@ -143,4 +149,24 @@ class OctaDriveFlow(config_entries.ConfigFlow, domain=DOMAIN):
             )
         return self.async_show_form(
             step_id="mqtt", data_schema=vol.Schema(schema), errors=errors
+        )
+
+
+class BackgroundHistoryOptions(config_entries.OptionsFlowWithReload):
+    async def async_step_init(self, user_input=None):
+        entry = self.config_entry
+        if "owner" not in entry.data or entry.data["model"] == DRIVER_ONLY:
+            return self.async_abort(reason="history_direct_only")
+        if user_input is not None:
+            return self.async_create_entry(title="", data=user_input)
+        return self.async_show_form(
+            step_id="init",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(
+                        "background_history",
+                        default=entry.options.get("background_history", False),
+                    ): selector.BooleanSelector()
+                }
+            ),
         )

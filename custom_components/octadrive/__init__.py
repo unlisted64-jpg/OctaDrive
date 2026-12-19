@@ -1,5 +1,6 @@
 """Vehicle status and explicitly delegated door actions over Home Assistant HTTPS."""
 
+from datetime import timedelta
 from pathlib import Path
 
 from aiohttp import web
@@ -13,10 +14,12 @@ from homeassistant.components.http import (
 )
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.event import async_track_time_interval
 
 from .access import add_door_controls, handle_door_request
 from .demo import demo_cars
 from .direct import DRIVER_ONLY, DriverSession
+from .drive_history import VehicleHistory
 from .vehicle import DOMAIN, snapshot
 
 
@@ -31,6 +34,7 @@ async def async_setup(hass, config):
     )
     hass.data[DOMAIN] = {}
     hass.data["octadrive_sessions"] = {}
+    hass.data["octadrive_history"] = {}
     hass.http.register_view(ArtworkView())
     hass.http.register_view(GarageView())
     return True
@@ -45,6 +49,15 @@ async def async_setup_entry(hass, entry):
             await session.close()
 
         entry.async_on_unload(hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, stop))
+        if not session.driver_only and getattr(entry, "options", {}).get("background_history"):
+            history = VehicleHistory(hass, entry.entry_id, session)
+            await history.load()
+            hass.data["octadrive_history"][entry.entry_id] = history
+            entry.async_on_unload(
+                async_track_time_interval(
+                    hass, history.collect, timedelta(minutes=10), cancel_on_shutdown=True
+                )
+            )
     if entry.data.get("demo") or entry.data.get("sensors"):
         await hass.config_entries.async_forward_entry_setups(entry, ["sensor"])
     hass.data[DOMAIN][entry.entry_id] = entry.data
@@ -57,6 +70,7 @@ async def async_unload_entry(hass, entry):
     ) and not await hass.config_entries.async_unload_platforms(entry, ["sensor"]):
         return False
     hass.data[DOMAIN].pop(entry.entry_id, None)
+    hass.data["octadrive_history"].pop(entry.entry_id, None)
     if session := hass.data["octadrive_sessions"].pop(entry.entry_id, None):
         await session.close()
     return True
@@ -171,6 +185,10 @@ class GarageView(HomeAssistantView):
                     if session:
                         car = await session.snapshot(data, user.id == data["owner"])
                         if not session.closed:
+                            if user.id == data["owner"] and (
+                                history := hass.data["octadrive_history"].get(key)
+                            ):
+                                car["recordedHistory"] = history.events()
                             add_door_controls(
                                 car,
                                 session,

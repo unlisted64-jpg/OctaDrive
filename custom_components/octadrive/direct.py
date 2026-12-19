@@ -1,6 +1,7 @@
 """One volatile EU iSMART session per profile. Poll only SAIC's saved status."""
 
 import asyncio
+import hashlib
 import logging
 import re
 import secrets
@@ -92,6 +93,7 @@ class DriverSession:
         self.lock = asyncio.Lock()
         self.next_check = self.next_login = 0
         self.values = {}
+        self.odometer = None
         self.closed = False
         self.status = "disconnected"
 
@@ -106,6 +108,7 @@ class DriverSession:
         api, self.api = self.api, None
         self.vin = None
         self.values = {}
+        self.odometer = None
         self.status = "disconnected"
         if api:
             api.logout()
@@ -183,8 +186,27 @@ class DriverSession:
     async def _read(self):
         response = await self.api.get_vehicle_status_cached(self.vin)
         self.values = cached_readings(response)
+        raw = (response.basicVehicleStatus or {}).get("mileage")
+        stamp = next(iter(self.values.values()), {}).get("updated")
+        self.odometer = (
+            {"value": raw / 10, "updated": stamp}
+            if (stamp and type(raw) is int and 0 <= raw <= 20_000_000)
+            else None
+        )
         self.status = "connected" if self.values else "no_data"
         self.next_check = monotonic() + 600
+
+    def history_key(self):
+        return hashlib.sha256(self.vin.encode()).hexdigest() if self.vin else None
+
+    async def history_report(self):
+        data = await self.snapshot({"model": ""}, False)
+        if not self.api or self.closed or self.paused or data["connection"] != "connected":
+            return None, {}
+        readings = dict(data["readings"])
+        if self.odometer:
+            readings["odometer"] = self.odometer
+        return self.history_key(), readings
 
     async def snapshot(self, data, owner):
         async with self.lock:

@@ -138,6 +138,12 @@ body{background:#131619}
 .split progress::-webkit-progress-value{background:#78b9fb;border-radius:12px}
 .login{max-width:400px;margin:auto;padding-top:14vh;text-align:center}
 .modelBadge{text-align:center}.modelBadge svg{width:104px;height:80px;color:var(--blue)}
+.activeCar{display:block;margin-top:6px;padding:5px 14px;min-height:34px;background:#263543;color:#cae1fc;font-size:14px}
+.carChoices{display:grid;gap:8px}
+.carChoice{display:grid;align-items:center;grid-template-columns:28px 1fr auto;gap:10px;text-align:left;border-radius:12px;background:#29333d}
+.carChoice[aria-current=true]{outline:1px solid #78b9fb}
+.appearancePreview img{display:block;width:100%;max-height:220px;object-fit:contain}
+.appearancePreview.black img{filter:grayscale(.89) brightness(.83) contrast(1.04)}
 </style>
 </head>
 <body>
@@ -147,7 +153,8 @@ body{background:#131619}
 <script>
 const hosted=true;
 const art={};
-// Sign-in runs on the Home Assistant origin. No password or bearer token is sent to the APK.
+// Android delegates OAuth and authorised requests to the native session.
+const inAndroid = typeof nativeCall === "function";
 let auth = null;
 let liveCars = [];
 let connectionMessage = "";
@@ -185,8 +192,15 @@ async function signIn() {
         return notify("Enter your Tailscale Serve HTTPS address ending in .ts.net.");
       if ($("connection")?.value === "remote" && !host.endsWith(".ui.nabu.casa"))
         return notify("Use your Nabu Casa remote URL ending in .ui.nabu.casa. For a custom domain select Home Assistant HTTPS.");
-      if (window.confirm("Open your Home Assistant sign-in at " + new URL(target).origin + "?"))
-        location.assign(target);
+      const origin = new URL(target).origin;
+      if (!window.confirm("Open your Home Assistant sign-in at " + origin + "?")) return;
+      if (inAndroid) {
+        try {
+          await nativeCall("login",origin);
+        } catch {
+          notify("Could not start sign-in. Check the browser and device security.");
+        }
+      } else location.assign(target);
     } catch {
       notify("Use the full HTTPS address of your Home Assistant server.");
     }
@@ -239,6 +253,10 @@ async function api(path, options = {}) {
     ].includes(path)
   )
     throw Error();
+  if (inAndroid) {
+    if (path === "/api/octadrive/artwork") throw Error();
+    return nativeGarage(path,options);
+  }
   if (auth.until < Date.now() + 60000) {
     const old = auth;
     const next = await tokenRequest({
@@ -246,7 +264,7 @@ async function api(path, options = {}) {
       refresh_token: old.refresh,
     });
     if (old !== auth) throw Error();
-    auth = next;
+    Object.assign(old,next);
   }
   const response = await fetch(path, {
     ...options,
@@ -257,6 +275,7 @@ async function api(path, options = {}) {
   if (response.status === 401) {
     auth = null;
     notes.clear();
+    chargeObservations.clear();
     routes.clear();
     liveCars = [];
     throw Error();
@@ -268,12 +287,14 @@ let sample = false;
 async function sync(firstLogin = false) {
   const current = auth;
   const requestedDemo = sample;
+  const selected = vehicleKey(liveCars, garage.active);
   try {
     const response = await api("/api/octadrive/garage" + (sample ? "?demo=1" : ""));
     if (!response.ok) throw Error();
     const cars = await response.json();
     if (!auth || auth !== current || requestedDemo !== sample) return;
     liveCars = cars.filter((c) => !c.driverOnly && !!c.demo === sample);
+    if (!sample) observeCharges(liveCars);
     if (firstLogin && !cars.length && !sample) {
       const demos = await api("/api/octadrive/garage?demo=1");
       const available = demos.ok ? (await demos.json()).filter(c => c.demo === true) : [];
@@ -283,12 +304,15 @@ async function sync(firstLogin = false) {
         liveCars = available;
       }
     }
-    if (garage.active >= liveCars.length) garage.active = 0;
+    const desired = inAndroid && !sample ? preferredVehicle || selected : selected;
+    const index = liveCars.findIndex((_, i) => vehicleKey(liveCars, i) === desired);
+    garage.active = index < 0 ? 0 : index;
     lastSync = Date.now();
     connectionMessage = liveCars.length
       ? ""
       : "No cars available. Configure the OctaDrive integration or try a demo profile.";
   } catch {
+    if (inAndroid && auth !== current) return;
     liveCars = [];
     connectionMessage = "Connection unavailable. Check Home Assistant or sign in again.";
   }
@@ -296,6 +320,7 @@ async function sync(firstLogin = false) {
 }
 
 async function start() {
+  if (inAndroid) return nativeResume();
   if (!hosted) return render();
   tab = "Account";
   const query = new URLSearchParams(location.search);
@@ -341,12 +366,26 @@ async function start() {
 }
 
 async function signOut() {
+  if (inAndroid) {
+    $("screen").innerHTML = '<div class="login"><h1>Signing out…</h1></div>';
+    auth = null;
+    try {
+      const result = await nativeCall("signout");
+      nativeReset();
+      if (!result.revoked) notify("Signed out locally. Revoke this session in Home Assistant.");
+    } catch {
+      nativeReset();
+      notify("Could not verify sign-out. Revoke this session in Home Assistant.");
+    }
+    return;
+  }
   const previous = auth;
   auth = null;
   sample = false;
   garage.active = 0;
   for (const key of Object.keys(art)) delete art[key];
   notes.clear();
+  chargeObservations.clear();
   routes.clear();
   liveCars = [];
   tab = "Account";
@@ -388,7 +427,7 @@ function mountControls() {
   };
   if (customElements.get("octadrive-garage")) return init();
   const module = document.createElement("script");
-  module.src = "/octadrive/octadrive-card.js";
+  module.src = inAndroid ? "/octadrive-card.js" : "/octadrive/octadrive-card.js";
   module.type = "module";
   module.onload = init;
   module.onerror = () => {
@@ -771,9 +810,43 @@ if (typeof module !== "undefined") module.exports = Garage;
 
 // The server never receives personal notes. Opening a backup requires its own passphrase.
 const notes = new Map();
+const chargeObservations = new Map();
+
+function observeCharges(cars) {
+  cars.forEach((car, index) => {
+    if (car.demo || car.driverOnly || Array.isArray(car.recordedHistory)) return;
+    const key = vehicleKey(cars, index);
+    const charging = car.readings?.charging;
+    const time = Date.parse(charging?.updated);
+    if (typeof charging?.value !== "boolean" || !Number.isFinite(time)) return;
+    let observation = chargeObservations.get(key);
+    if (!observation) {
+      observation = {last:0, start:null, completed:[]};
+      chargeObservations.set(key, observation);
+    }
+    if (time <= observation.last) return;
+    const battery = car.readings.battery;
+    const percent = battery?.updated === charging.updated
+      && Number.isFinite(battery.value) && battery.value >= 0 && battery.value <= 100
+      ? battery.value : null;
+    if (charging.value) {
+      if (!observation.start) observation.start = {time, percent};
+    } else if (observation.start) {
+      observation.completed.unshift({
+        start: observation.start.time,
+        end: time,
+        before: observation.start.percent,
+        after: percent
+      });
+      observation.completed.length = Math.min(50, observation.completed.length);
+      observation.start = null;
+    }
+    observation.last = time;
+  });
+}
 function recordKey() {
   return hosted
-    ? "live:" + liveCars[garage.active].model
+    ? "live:" + vehicleKey(liveCars, garage.active)
     : "demo:" + garage.user + ":" + garage.active;
 }
 const routes = new Map();
@@ -794,7 +867,7 @@ function tripAction(action, index) {
   if (action === "save") {
     if (!r.places.every(Boolean) || !(r.distance>=1 && r.distance<=3000))
       return notify("Enter the stops and total one-way mileage first.");
-    r.saved.unshift({places:[...r.places], distance:r.distance, round:r.round});
+    r.saved.unshift({places:[...r.places], distance:r.distance, round:r.round, departure:r.departure});
     r.saved.length = Math.min(20,r.saved.length);
   }
   if (action === "load" && r.saved[index]) {
@@ -821,15 +894,16 @@ function estimateTrip(car) {
   const distance = Number($("distance").value) * (journey().round ? 2 : 1),
     full = Number($("full").value);
   const out = $("estimate");
-  if (!(Number($("distance").value) >= 1 && Number($("distance").value) <= 3000 && full >= 1 && full <= 650 && car.soc != null)) {
+  const departure = journey().departure ?? car.soc;
+  if (!(Number($("distance").value) >= 1 && Number($("distance").value) <= 3000 && full >= 1 && full <= 650 && departure != null)) {
     out.textContent = "Check the distances and battery reading.";
     return;
   }
-  const firstLeg = Math.max(0, (car.soc / 100 - 0.15) * full);
+  const firstLeg = Math.max(0, (departure / 100 - 0.15) * full);
   const stops = Math.max(0, Math.ceil((distance - firstLeg) / (0.65 * full)));
   const arrival = stops
     ? 80 - (100 * (distance - firstLeg - (stops - 1) * 0.65 * full)) / full
-    : car.soc - (distance / full) * 100;
+    : departure - (distance / full) * 100;
   out.innerHTML =
     row(
       "Suggested charging stops",
@@ -1080,9 +1154,9 @@ function settings() {
  ${
    auth
      ? `<p>Signed in · ${sample ? "Home Assistant demo" : "Connected garage"}</p><div class="bar">${btn("tab-Manage", "Manage profiles")}${btn("signout", "Sign out", "danger")}</div>${btn("sample", sample ? "Show connected cars" : "Show HA demo sensors")}`
-     : `<p>Use your own Home Assistant sign-in. You’ll need the OctaDrive Alpha 2 integration with HTTPS.</p>
+     : `<p>${inAndroid ? "Sign in with Home Assistant in your browser. Return to OctaDrive when prompted. This device stays signed in until you sign out or access expires." : "Use your own Home Assistant sign-in. You’ll need the OctaDrive Alpha 2 integration with HTTPS."}</p>
  ${hosted ? "" : `<label>Connection
- <select id="connection" style="display:block;width:100%"><option value="remote">Nabu Casa · Home Assistant Cloud</option><option value="direct">Home Assistant HTTPS</option><option value="vpn">Tailscale Serve</option></select></label>
+ <select id="connection" style="display:block;width:100%"><option value="remote">Nabu Casa</option><option value="direct">Home Assistant HTTPS</option><option value="vpn">Tailscale Serve</option></select></label>
  <p id="connectionHelp">Paste the remote URL from Home Assistant Cloud. No port forwarding or VPN is needed.</p>
  <input type="url" id="server" aria-label="Home Assistant URL" placeholder="https://….ui.nabu.casa" autocomplete="off">
  <details><summary>Connect away from home</summary>
@@ -1092,7 +1166,7 @@ function settings() {
  }
  <p>${connectionMessage}</p></section>
  ${
-   hosted
+   hosted || (inAndroid && tab === "Login")
      ? ""
      : `<section><h2>Test garage</h2>
  ${row("Driver", "Switch accounts", select("user", drivers, garage.user, "Driver"))}
@@ -1101,22 +1175,50 @@ function settings() {
  ${row("Artwork", "All 17 vehicle models", btn("tab-Gallery", "Browse ›"))}
  </section>`
  }
- <p>OctaDrive Alpha 2 · Independent companion</p>`;
+ <p>OctaDrive Alpha ${inAndroid ? 7 : 3} · Independent companion</p>`;
 }
 function gallery(c) {
-  return `<div class="bar">${btn("tab-Home", "‹ Home")}<h2>Vehicle artwork</h2></div>
- <p>Changes the picture only. The vehicle profile is unchanged.</p>
+  return `<div class="bar">${btn("tab-Account", "‹ Account")}<h2>Car appearance</h2></div>
+ <section class="appearance"><div class="appearancePreview ${c.black ? "black" : ""}">${carArt(c)}</div>
+ ${row("Paint", "", btn("black", c.black ? "Black" : "Original paint", c.black ? "on" : ""))}
+ <small>Choose a render for this vehicle profile.</small></section>
  <div class="tiles">${catalogue.map(([title, key], i) => `<button data-action="art-${i}" class="tile ${c.art === i ? "on" : ""}" style="display:block;padding:6px;text-align:center"><img style="width:100%;pointer-events:none" src="${art[key] || ""}" alt="">${title}</button>`).join("")}</div>`;
 }
-const preferences = {};
+const preferences = Object.create(null);
+function vehicleKey(cars, index) {
+  const car = cars[index];
+  if (!car) return null;
+  const occurrence = cars.slice(0, index).filter(other => other.model === car.model).length;
+  return JSON.stringify([car.model, occurrence]);
+}
+function chooseCar(index) {
+  const count = hosted ? liveCars.length : garage.cars.length;
+  if (!Number.isInteger(index) || index < 0 || index >= count) return;
+  garage.active = index;
+  if (hosted && inAndroid && !sample) saveGaragePreferences();
+  tab = "Home";
+  window.scrollTo(0, 0);
+  render();
+}
+function carPicker(labels) {
+  const entries = labels.map((label,index) => {
+    const selected = index === garage.active;
+    return `<button class="carChoice" data-action="car-${index}" aria-current="${selected ? "true" : "false"}">
+      ${icon("Vehicle")}<span>${label}</span><small>${selected ? "Selected" : "Switch"}</small></button>`;
+  }).join("");
+  return `<div class="bar">${btn("tab-Home","‹ Home")}<h1>Your vehicles</h1></div>
+    <section class="carChoices">${entries}${hosted && labels.length === 1 ? "<p>Home Assistant returned one vehicle for this login.</p>" : ""}</section>
+    ${hosted && !sample ? btn("tab-Manage","Manage profiles") : ""}`;
+}
 function liveModel() {
   const data = liveCars[garage.active];
   if (!data) return null;
   const label = escapeText(data.model);
   const values = data.readings;
-  const pref = (preferences[label] ??= {});
+  const key = vehicleKey(liveCars, garage.active);
+  const pref = (preferences[key] ??= {});
   const im6 = label.includes("IM6");
-  const c = { art: im6 ? 1 : 0, black: true, features: {}, ...pref, model: label };
+  const c = { art: im6 ? 1 : 0, black: true, features: {}, ...pref, model: label, key };
   for (const [field, item] of Object.entries(values))
     c[field === "battery" ? "soc" : field === "range" ? "miles" : field] = item.value;
   c.charging = values.charging?.value;
@@ -1169,12 +1271,13 @@ function render() {
             : "Saved status";
   const output = {
     Home: () => home(c),
+    Garage: () => carPicker(labels),
     Vehicle: () => statusScreen(c, labels),
     Equipment: () => btn("tab-Vehicle","‹ Vehicle") + vehicleView(c),
     Key: () => btn("tab-Home","‹ Home") + "<section><h2>Keyless start</h2><p>Bluetooth key pairing is unavailable in this build.</p></section>",
     Location: () => btn("tab-Home","‹ Home") + "<section><h2>Vehicle location</h2><p>Address unavailable. This build does not request GPS coordinates.</p>" + btn("tab-Trips","Trip planner") + "</section>",
     Trips: () => tripScreen(c),
-    Charges: () => btn("tab-Charging","‹ Charging") + chargeHistory(c),
+    Charges: () => btn("tab-Charging","‹ Charging") + chargeBreakdown(c),
     Plan: () => btn("tab-Charging","‹ Charging") + (hosted ? liveReport() : energy(c)),
     Tariff: () => btn("tab-Charging","‹ Charging") + (hosted ? liveReport() : energy(c)),
     Charging: () => chargingScreen(c),
@@ -1184,9 +1287,7 @@ function render() {
     Schedule: () => chargingWindow(c),
     Automations: () => automations(c),
 
-    Activity: () => tripTabs() + (hosted
-        ? liveHistory()
-        : `<section><div class="bar"><h2>Activity</h2>${g.user === c.owner ? btn("clear", "Clear") : ""}</div>${c.log.map((e) => row(e.text, e.actor, "<small>" + time(e.time) + "</small>")).join("") || "<p>History cleared</p>"}</section>`),
+    Activity: () => tripTabs() + vehicleActivity(c),
     Records: () => btn("tab-Vehicle","‹ Vehicle") + records(),
     Trip: () => trip(c),
     Access: () => (hosted ? output.Manage() : access(c)),
@@ -1197,13 +1298,13 @@ function render() {
     Manage: () =>
       sample ? "<p>Demo sensors are read-only.</p>" : '<div id="management"></div>',
   };
-  if (tab === "Login") { $("screen").innerHTML = output.Login(); return; }
+  if (tab === "Login") { $("screen").innerHTML = '<div class="login"><h1>OctaDrive</h1>'+output.Login()+'</div>'; return; }
   $("screen").innerHTML = `
  <div class="sample">${hosted ? (auth ? (sample ? "HA demo sensors" : "Home Assistant · Alpha") : "OctaDrive · Alpha") : "Sample data · no car connected"}
  ${hosted && auth ? btn("refresh", "Refresh") : hosted ? "" : btn("tab-Login", "Exit preview")}</div>
  ${
    c && tab === "Home"
-     ? `<header><div><h1>OctaDrive</h1><small>${hosted ? labels[g.active] : "Updated · " + (g.now===c.last ? "just now" : (g.now-c.last)+" min ago")}</small></div>
+     ? `<header><div><h1>OctaDrive</h1><button class="activeCar" data-action="tab-Garage" aria-label="Switch vehicle">${labels[g.active]} ▾</button></div>
  ${status ? `<button data-action="tab-${c.charging ? "Charging" : "Vehicle"}" class="status">${icon(c.charging ? "Charging" : "Vehicle")}${status}</button>` : ""}</header>`
      : ""
  }
@@ -1251,7 +1352,80 @@ function chargeHistory(c) {
   const manual=(notes.get(recordKey()) || []).filter(r=>r.kind===0)
     .map(r=>row(escapeText(r.title),r.date,money(r.amount)));
   const sessions=(c.sessions || []).map(s=>row("Home charge",time(s.time)+" · "+s.kwh.toFixed(2)+" kWh",money(s.cost)));
-  return "<section>"+([...sessions,...manual].join("") || "<p>No completed charges in this session.</p>")+linkTo("Records","Charging ledger","Charging")+"</section>";
+  const saved = serverHistory();
+  const observed = saved ? saved.filter(event => event.kind === "charge").map(event => ({
+    end: event.time * 1000, before: event.from, after: event.to
+  })) : hosted && !sample ? chargeObservations.get(c.key)?.completed || [] : [];
+  const reports = observed.map(charge => row(
+    "Charging observed to stop",
+    new Date(charge.end).toLocaleString("en-GB"),
+    charge.before != null && charge.after != null ? charge.before+"% → "+charge.after+"%" : "—"
+  ));
+  return "<section>"+([...reports,...sessions,...manual].join("") || "<p>No completed charges in this session.</p>")+linkTo("Records","Charging ledger","Charging")+"</section>";
+}
+function chargeBreakdown(c) {
+  const sessions = c.sessions || [];
+  const recorded = (notes.get(recordKey()) || []).filter(record => record.kind === 0);
+  const saved = serverHistory();
+  const observed = saved ? saved.filter(event => event.kind === "charge").length :
+    hosted && !sample ? (chargeObservations.get(c.key)?.completed.length || 0) : 0;
+  const totalCost = recorded.reduce((sum, record) => sum + record.amount, 0)
+    + sessions.reduce((sum, session) => sum + session.cost, 0);
+  const totalEnergy = recorded.reduce((sum, record) => sum + record.power, 0)
+    + sessions.reduce((sum, session) => sum + session.kwh, 0);
+  return `<section><h2>Charging breakdown</h2><small>${hosted ? "Energy and cost come from entries in the charging ledger." : "Simulated and manually entered charges"}</small>
+    ${hosted ? row("Charging stops observed", saved ? "Recorded by Home Assistant over the last 90 days" : "From newer Home Assistant reports during this session", observed) : ""}
+    ${row(hosted ? "Charges entered" : "Completed charges", "", sessions.length + recorded.length)}
+    ${row("Recorded energy", "", totalEnergy.toFixed(2) + " kWh")}
+    ${row("Recorded cost", "", money(totalCost))}</section>${chargeHistory(c)}`;
+}
+
+function serverHistory() {
+  const events = hosted && !sample ? liveCars[garage.active]?.recordedHistory : null;
+  return Array.isArray(events) ? events : null;
+}
+
+function vehicleActivity(c) {
+  const controls = !hosted && garage.user === c.owner ? btn("clear", "Clear") : "";
+  const events = hosted ? (liveCars[garage.active]?.activity || []).map(event => ({
+    title: remoteLabels[event.action] || event.action,
+    actor: event.driver,
+    detail: new Date(event.time).toLocaleString("en-GB"),
+    result: event.result
+  })) : c.log.map(event => ({title:event.text, actor:event.actor, detail:time(event.time)}));
+  const saved = serverHistory();
+  if (saved) {
+    for (const observation of saved) {
+      const distance = observation.kind === "distance";
+      events.push({
+        title: distance ? "Distance driven" : "Charging observed to stop",
+        actor: "Home Assistant",
+        detail: new Date(observation.time * 1000).toLocaleString("en-GB"),
+        result: distance ? (observation.km / 1.609344).toFixed(1) + " mi" : "",
+        category: distance ? "Journeys" : "Charging",
+        time: observation.time * 1000
+      });
+    }
+    events.sort((left, right) => (right.time || 0) - (left.time || 0));
+  } else if (hosted && !sample) {
+    const observations = chargeObservations.get(c.key)?.completed || [];
+    for (const charge of observations) events.push({
+      title: "Charging observed to stop",
+      actor: "Home Assistant",
+      detail: new Date(charge.end).toLocaleString("en-GB")
+    });
+  }
+  const entries = events.map(event => {
+    const category = event.category || (/offline|fault|low battery|low 12 V|denied|failed|expired/i.test(event.title + " " + (event.result || ""))
+      ? "Alerts" : /charg|tariff|solar/i.test(event.title) ? "Charging" : "Vehicle");
+    return `<div data-activity="${category}">${row(escapeText(event.title), escapeText(event.actor + " · " + event.detail), escapeText(event.result || ""))}</div>`;
+  });
+  return `<section><div class="bar"><h2>Activity</h2>${controls}</div>
+    ${saved ? "<p>Distance is measured between odometer reports. One entry can cover multiple trips.</p>" : ""}
+    <div class="flex"><label for="activityFilter">Show</label>${select("activityFilter", activityCategories,0,"Activity category")}</div>
+    <input type="search" id="activitySearch" aria-label="Search activity" placeholder="Search activity">
+    <div id="activityEntries">${entries.join("")}</div>
+    <p id="activityEmpty" ${entries.length ? "hidden" : ""}>No matching activity.</p></section>`;
 }
 function chargingScreen(c) {
   const pct=c.soc == null ? "—" : Math.round(c.soc);
@@ -1272,15 +1446,17 @@ function tripTabs() {
   return `<h1>Trips</h1><div class="segments">${btn("tab-Trips","Trip planner",tab==="Trips"?"on":"")}${btn("tab-Activity","Activity",tab==="Activity"?"on":"")}</div>`;
 }
 function tripScreen(c) {
+  const departure = journey().departure;
   return `<div class="split"><div>${tripTabs()}${trip(c)}</div>
-    <div><h2>Before you leave</h2><section>${row("Departure battery","Last reading",c.soc==null?"—":Math.round(c.soc)+"%")}
+    <div><h2>Before you leave</h2><section>${row("Last reported battery","",c.soc==null?"—":Math.round(c.soc)+"%")}
+    <label>Departure battery (%)<input id="departureBattery" type="number" min="0" max="100" step="1" value="${departure ?? ""}" placeholder="Use last reading"></label>
     ${linkTo("Charging","Charging","Charging")}</section></div></div>`;
 }
 function accountScreen(c,labels) {
   const available=c && (hosted || garage.can(c,"view"));
   return `<div class="split"><div><h1>Account</h1>
   <input id="search" type="search" placeholder="Search settings and features" aria-label="Search settings and features">
-  ${c ? select("vehicle",labels,garage.active,"Vehicle"):""}
+  ${c ? select("vehicle",labels,garage.active,"Vehicle")+linkTo("Garage","Your vehicles"):""}
   <div id="features">${available ? linkTo("Climate","Climate","Fan")+linkTo("Equipment","Vehicle & equipment")+linkTo("Gallery","Car appearance")+linkTo("Summary","Readings","Activity")+linkTo("Records","Ownership folder")+linkTo("Activity","Activity","Activity")+linkTo("Charging","Charging","Charging")+linkTo("Access","Who has access","Key"):""}
   ${!hosted ? linkTo("Automations","Automations","Activity")+linkTo("Test","Test conditions"):""}</div></div>
   <div><h1>Account & connection</h1>${settings()}</div></div>`;
@@ -1324,6 +1500,7 @@ let garage = initialState();
 let tab = "Home";
 const $ = (id) => document.getElementById(id);
 const tabs = ["Home", "Vehicle", "Charging", "Trips", "Account"];
+const activityCategories = ["All", "Vehicle", "Charging", "Alerts", "Journeys"];
 const btn = (id, text, style = "", disabled = false) =>
   `<button data-action="${id}" class="${style}" ${disabled ? "disabled" : ""}>${text}</button>`;
 const row = (label, detail, right) =>
@@ -1454,16 +1631,37 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") $("modal").hidden = true;
 });
 $("screen").oninput = (e) => {
+  if (e.target.id === "activitySearch") return filterActivity();
   if (e.target.id !== "search") return;
   const query = e.target.value.trim().toLowerCase();
   for (const entry of $("features").children)
     entry.hidden = !entry.textContent.toLowerCase().includes(query);
 };
+function filterActivity() {
+  const category = activityCategories[Number($("activityFilter").value)];
+  const search = $("activitySearch").value.trim().toLowerCase();
+  let matches = 0;
+  for (const entry of $("activityEntries").children) {
+    entry.hidden = (category !== "All" && category !== entry.dataset.activity)
+      || !entry.textContent.toLowerCase().includes(search);
+    if (!entry.hidden) matches++;
+  }
+  $("activityEmpty").hidden = matches !== 0;
+}
 $("screen").onchange = (e) => {
   const g = garage,
     c = g.car,
     k = e.target.id,
     n = Number(e.target.value);
+  if (k === "activityFilter") return filterActivity();
+  if (k === "departureBattery") {
+    if (!e.target.validity.valid) {
+      e.target.reportValidity();
+      return;
+    }
+    journey().departure = e.target.value === "" ? undefined : n;
+    return;
+  }
   if (k === "connection") {
     const [hint, placeholder] = {
       direct: ["Use the HTTPS address of your own Home Assistant server.", "home.example.org"],
@@ -1477,8 +1675,7 @@ $("screen").onchange = (e) => {
   }
   if (!["vehicle", "user", "mode", "limit", "peak", "cheap", "surplus"].includes(k)) return;
   if (k === "vehicle") {
-    g.active = n;
-    tab = "Home";
+    return chooseCar(n);
   } else if (hosted) return;
   else if (k === "user") g.user = n;
   else if (g.user === c.owner) {
@@ -1521,6 +1718,7 @@ $("screen").onclick = (e) => {
     tab = "Home";
     return render();
   }
+  if (key === "car") return chooseCar(Number(arg));
   if (key === "login") return signIn();
   if (key === "signout") return signOut();
   if (key === "refresh") return sync();
@@ -1550,15 +1748,14 @@ $("screen").onclick = (e) => {
   }
   const selected = hosted ? liveModel() : c;
   if (selected) {
-    const pref = hosted ? preferences[selected.model] : c;
+    const pref = hosted ? preferences[selected.key] : c;
     if (key === "art") {
       pref.art = Number(arg);
-      pref.black = false;
-      tab = "Home";
-      window.scrollTo(0, 0);
     }
     if (key === "front") pref.front = !selected.front;
     if (key === "black") pref.black = !selected.black;
+    if (hosted && inAndroid && !sample && ["art","black","front"].includes(key))
+      saveGaragePreferences();
   }
   if (key === "route") return tripAction(arg,Number(field));
   if (key === "estimate") return estimateTrip(selected);
