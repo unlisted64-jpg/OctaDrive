@@ -1,4 +1,11 @@
 const GARAGE_API = "octadrive/garage";
+const CARD_COMMANDS = {
+  start_ac:"Start A/C", stop_ac:"Stop A/C", ventilate:"Fan only",
+  defrost:"Front defrost", rear_on:"Rear heat on", rear_off:"Rear heat off",
+  wheel_on:"Wheel heat on", wheel_off:"Wheel heat off",
+  start_charge:"Start charging", stop_charge:"Stop charging",
+  close_windows:"Close door windows", read_details:"Read cabin and location",
+};
 class OctaDriveGarage extends HTMLElement {
   constructor() {
     super();
@@ -20,6 +27,7 @@ class OctaDriveGarage extends HTMLElement {
       this.ha?.connected !== next.connected;
     this.ha = next;
     if (changed && this.isConnected) {
+      this.details = null;
       this.editing = false;
       this.refresh();
     }
@@ -34,7 +42,8 @@ class OctaDriveGarage extends HTMLElement {
     clearInterval(this.timer);
     this.editing = false;
     this.sequence++;
-    this.shadowRoot.replaceChildren();
+    this.details = null;
+    this.shadowRoot?.replaceChildren();
   }
 
   async refresh() {
@@ -44,7 +53,7 @@ class OctaDriveGarage extends HTMLElement {
       this.render("Open Home Assistant over HTTPS to view your vehicles.");
       return;
     }
-    if (!this.ha?.user || !this.ha.connected) {
+    if (!this.ha?.user || this.ha.connected === false || typeof this.ha.callApi !== "function") {
       this.render("Waiting for Home Assistant");
       return;
     }
@@ -78,6 +87,8 @@ class OctaDriveGarage extends HTMLElement {
 
   async post(data) {
     if (location.protocol !== "https:") throw new Error("HTTPS required");
+    if (typeof this.ha.fetchWithAuth !== "function")
+      return this.ha.callApi("POST", GARAGE_API, data);
     const response = await this.ha.fetchWithAuth("/api/" + GARAGE_API, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -97,6 +108,7 @@ class OctaDriveGarage extends HTMLElement {
       offline: "MG status unavailable",
     };
     add(section, "p", labels[car.connection] || "No connection");
+    if (car.controlReason) add(section, "p", car.controlReason);
     if (car.drivers) {
       add(section, "button", car.paused ? "Resume controls" : "Pause all controls").onclick =
         () => this.doorAction(car, null, car.paused ? "resume" : "pause");
@@ -115,6 +127,12 @@ class OctaDriveGarage extends HTMLElement {
       for (const door of ["lock", "unlock"]) {
         add(row, "button", door === "lock" ? "Lock doors" : "Unlock doors").onclick = () =>
           this.doorAction(car, null, door);
+      }
+    }
+    if (!car.paused && Array.isArray(car.commands)) {
+      for (const command of car.commands) {
+        if (CARD_COMMANDS[command])
+          add(section,"button",CARD_COMMANDS[command]).onclick = () => this.doorAction(car,null,command);
       }
     }
     if (car.owner) this.accountPanel(section, car, add);
@@ -225,29 +243,35 @@ class OctaDriveGarage extends HTMLElement {
           window.alert("Door access unavailable. Refresh and check permissions.");
           return;
         }
-        const word = door.toUpperCase();
+        const word = CARD_COMMANDS[door] ? "SEND" : door.toUpperCase();
+        const action = CARD_COMMANDS[door] || door + " doors";
+        const instruction = door === "read_details"
+          ? "This requests fresh status and may wake the car."
+          : door === "close_windows"
+            ? "Check the parked car and make sure all windows are clear."
+            : "Check the parked vehicle is safe.";
         if (
           window.prompt(
-            "This will physically " +
-              door +
-              " the doors of " +
-              car.model +
-              ". Check the parked vehicle is safe. Type " +
-              word +
-              " to confirm within 45 seconds.",
+            action + " on " + car.model + ". " + instruction +
+            " Type " + word + " to confirm within 45 seconds."
           ) !== word
         )
           return;
         result = await send("confirm", { door, nonce: prepared.nonce });
       }
       if (sequence !== this.sequence || result.status === "updated") return;
+      if (result.status === "reported") {
+        this.details = {target:car.target, readings:result.readings, location:result.location, expires:Date.now()+300000};
+        return;
+      }
       window.alert(
         {
-          submitted: "Request submitted. Verify the actual doors before relying on the result.",
+          submitted: "Request submitted. Check the result at the vehicle.",
           denied: "Permission denied or confirmation expired.",
           wait: "Wait at least 30 seconds between door requests.",
           mg_access: "Your MG account does not show the required access for this vehicle.",
           unavailable: "MG account verification unavailable. No door command sent.",
+          unsupported: "The connected MG client does not support this request.",
         }[result.status] || "Outcome unknown. Check the car directly before retrying.",
       );
     } catch {
@@ -262,6 +286,7 @@ class OctaDriveGarage extends HTMLElement {
 
   render(message, cars = []) {
     const root = this.shadowRoot;
+    if (!root) return;
     root.replaceChildren();
     const add = (parent, tag, text) => {
       const element = document.createElement(tag);
@@ -297,6 +322,13 @@ class OctaDriveGarage extends HTMLElement {
       add(section, "h3", car.model);
       if (car.connection) this.connectionPanel(section, car, add);
       if (car.driverOnly) continue;
+      const details = car.target && this.details?.target === car.target
+        && this.details.expires > Date.now() ? this.details : null;
+      if (details) {
+        const fix = details.location;
+        add(section,"p", fix ? "Location · "+fix.latitude+", "+fix.longitude+" · "+
+          new Date(fix.updated).toLocaleString("en-GB") : "MG did not report a dated GPS fix.");
+      }
       for (const [key, label, suffix] of [
         ["battery", "Battery", "%"],
         ["range", "Range", " mi"],
@@ -304,9 +336,9 @@ class OctaDriveGarage extends HTMLElement {
         ["charging", "Charging"],
         ["locked", "Doors"],
       ]) {
-        const item = car.readings[key];
+        const item = details?.readings?.[key] || car.readings?.[key];
         if (!item) {
-          if (key === "battery") add(section, "p", "Battery unavailable");
+          add(section, "p", label + " not reported");
           continue;
         }
         const row = add(section, "div");

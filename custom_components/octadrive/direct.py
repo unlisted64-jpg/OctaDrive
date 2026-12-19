@@ -10,6 +10,7 @@ from contextlib import suppress
 from contextvars import ContextVar
 from datetime import UTC, datetime
 from time import monotonic
+from types import SimpleNamespace
 
 from saic_ismart_client_ng import SaicApi
 from saic_ismart_client_ng.model import SaicApiConfiguration
@@ -72,7 +73,52 @@ def cached_readings(response):
         elif field == "charging":
             value = bool(value)
         values[field] = {"value": value, "updated": updated}
+    cabin = raw.get("interiorTemperature")
+    if type(cabin) is int and -40 <= cabin <= 85:
+        values["cabin"] = {"value": cabin, "updated": updated}
+    locked = raw.get("lockStatus")
+    if type(locked) is int and locked in (0, 1):
+        values["locked"] = {"value": bool(locked), "updated": updated}
     return values
+
+
+def live_details(response):
+    """Select dated readings and a valid GPS fix for a single owner request."""
+    basic = response.basicVehicleStatus
+    values = {
+        field: getattr(basic, field, None)
+        for field in (
+            "extendedData1",
+            "extendedData2",
+            "fuelRangeElec",
+            "interiorTemperature",
+            "lockStatus",
+        )
+    }
+    readings = cached_readings(
+        SimpleNamespace(basicVehicleStatus=values, statusTime=response.statusTime)
+    )
+    gps = response.gpsPosition
+    position = getattr(getattr(gps, "wayPoint", None), "position", None)
+    lat, lon = getattr(position, "latitude", None), getattr(position, "longitude", None)
+    stamp = getattr(gps, "timeStamp", None)
+    location = None
+    if (
+        getattr(gps, "gpsStatus", None) in (2, 3)
+        and type(lat) is int
+        and type(lon) is int
+        and abs(lat) <= 90_000_000
+        and abs(lon) <= 180_000_000
+        and (lat or lon)
+        and type(stamp) is int
+        and 946684800 <= stamp <= datetime.now(UTC).timestamp() + 300
+    ):
+        location = {
+            "latitude": lat / 1_000_000,
+            "longitude": lon / 1_000_000,
+            "updated": datetime.fromtimestamp(stamp, UTC).isoformat(),
+        }
+    return {"readings": readings, "location": location}
 
 
 class DriverSession:

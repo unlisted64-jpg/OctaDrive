@@ -156,6 +156,8 @@ const art={};
 // Android delegates OAuth and authorised requests to the native session.
 const inAndroid = typeof nativeCall === "function";
 let auth = null;
+let pendingRefresh;
+let ownerDetails;
 let liveCars = [];
 let connectionMessage = "";
 let lastSync = 0;
@@ -231,9 +233,10 @@ async function tokenRequest(params) {
     redirect: "error",
     cache: "no-store",
   });
-  if (!response.ok) throw Error();
+  if (!response.ok) throw Error("Home Assistant token request failed (HTTP " + response.status + ")");
   const token = await response.json();
-  if (!token.access_token || !token.expires_in) throw Error();
+  if (typeof token.access_token !== "string" || !Number.isFinite(token.expires_in)
+      || token.expires_in <= 0) throw Error("Invalid Home Assistant token response");
   return {
     access: token.access_token,
     refresh: token.refresh_token || params.refresh_token,
@@ -259,21 +262,30 @@ async function api(path, options = {}) {
   }
   if (auth.until < Date.now() + 60000) {
     const old = auth;
-    const next = await tokenRequest({
-      grant_type: "refresh_token",
-      refresh_token: old.refresh,
-    });
+    if (pendingRefresh?.session !== old) {
+      const flight = {
+        session:old,
+        result:tokenRequest({grant_type:"refresh_token",refresh_token:old.refresh})
+      };
+      pendingRefresh = flight;
+      const clear = () => { if (pendingRefresh === flight) pendingRefresh = null; };
+      flight.result.then(clear,clear);
+    }
+    const next = await pendingRefresh.result;
     if (old !== auth) throw Error();
     Object.assign(old,next);
   }
+  const requestingSession = auth;
   const response = await fetch(path, {
     ...options,
     headers: { "Content-Type": "application/json", Authorization: "Bearer " + auth.access },
     cache: "no-store",
     redirect: "error",
   });
+  if (auth !== requestingSession) throw Error("The Home Assistant session changed");
   if (response.status === 401) {
     auth = null;
+    ownerDetails = null;
     notes.clear();
     chargeObservations.clear();
     routes.clear();
@@ -290,7 +302,7 @@ async function sync(firstLogin = false) {
   const selected = vehicleKey(liveCars, garage.active);
   try {
     const response = await api("/api/octadrive/garage" + (sample ? "?demo=1" : ""));
-    if (!response.ok) throw Error();
+    if (!response.ok) throw Error("Home Assistant HTTP " + response.status);
     const cars = await response.json();
     if (!auth || auth !== current || requestedDemo !== sample) return;
     liveCars = cars.filter((c) => !c.driverOnly && !!c.demo === sample);
@@ -366,6 +378,7 @@ async function start() {
 }
 
 async function signOut() {
+  ownerDetails = null;
   if (inAndroid) {
     $("screen").innerHTML = '<div class="login"><h1>Signing out…</h1></div>';
     auth = null;
@@ -416,11 +429,7 @@ function mountControls() {
       user: { id: "current" },
       connection: root,
       connected: true,
-      callApi: async (method, path) => {
-        const r = await api("/api/" + path);
-        if (!r.ok) throw Error();
-        return r.json();
-      },
+      callApi: callGarageAPI,
       fetchWithAuth: api,
     };
     root.replaceChildren(card);
@@ -435,6 +444,17 @@ function mountControls() {
   };
   document.head.append(module);
 }
+async function callGarageAPI(method, path, body) {
+  if (!["GET","POST"].includes(method)
+      || !["octadrive/garage","octadrive/garage?demo=1"].includes(path)
+      || (method === "POST" && (path.includes("?") || !body))) throw Error("Unsupported garage request");
+  const response = await api("/api/" + path, {
+    method,
+    ...(body === undefined ? {} : {body:JSON.stringify(body)})
+  });
+  if (!response.ok) throw Error("Home Assistant HTTP " + response.status);
+  return response.json();
+}
 const remoteLabels = {
   start_charge: "Start charging",
   stop_charge: "Stop charging",
@@ -446,13 +466,16 @@ const remoteLabels = {
   rear_off: "Rear heat off",
   wheel_on: "Wheel heat on",
   wheel_off: "Wheel heat off",
+  close_windows: "Close door windows",
+  read_details: "Read cabin and location",
 };
 function liveControls(type) {
   const car = liveCars[garage.active];
   if (!car?.drivers || !car.target || car.paused || sample)
-    return "<p>Owner controls unavailable in this session.</p>";
+    return "<p>"+escapeText(car?.controlReason || "Owner controls unavailable in this session.")+"</p>";
   const cmds = Object.keys(remoteLabels).filter(
-    (k) => k.endsWith("_charge") === (type === "charging"),
+    (k) => !["close_windows","read_details"].includes(k) && k.endsWith("_charge") === (type === "charging")
+      && (!Array.isArray(car.commands) || car.commands.includes(k)),
   );
   return (
     '<section><h2>Remote controls</h2><p>Available on supported models. Verify the parked vehicle before use.</p><div class="flex">' +
@@ -488,17 +511,26 @@ async function remoteCommand(command) {
         remoteLabels[command] +
           " on " +
           car.model +
-          "? This requests a real vehicle action. Only continue when safely parked. Type SEND to confirm.",
+          (command === "read_details" ? "? This may wake the vehicle." : "? Confirm the vehicle is parked safely.")+
+          (command === "close_windows" ? " Check all windows are clear of people and objects." : "")+
+          " Type SEND to confirm.",
       ) !== "SEND"
     )
       return;
     const result = await send("confirm", prepared.nonce);
+    if (result.status === "reported") {
+      ownerDetails = {target:car.target, expires:Date.now()+300000, ...result};
+      render();
+      return;
+    }
     await sync();
     notify(
       {
         submitted: "Request submitted. Check the vehicle.",
         wait: "Wait 30 seconds between requests.",
         denied: "Request expired or denied.",
+        unsupported: "The connected MG client does not support this command.",
+        mg_access: "MG did not confirm this account’s authority for the vehicle.",
       }[result.status] || "No confirmation. Check the vehicle before retrying.",
     );
   } catch {
@@ -1175,7 +1207,7 @@ function settings() {
  ${row("Artwork", "All 17 vehicle models", btn("tab-Gallery", "Browse ›"))}
  </section>`
  }
- <p>OctaDrive Alpha ${inAndroid ? 7 : 3} · Independent companion</p>`;
+ <p>OctaDrive Alpha ${inAndroid ? 8 : 4} · Independent companion</p>`;
 }
 function gallery(c) {
   return `<div class="bar">${btn("tab-Account", "‹ Account")}<h2>Car appearance</h2></div>
@@ -1214,7 +1246,7 @@ function liveModel() {
   const data = liveCars[garage.active];
   if (!data) return null;
   const label = escapeText(data.model);
-  const values = data.readings;
+  const values = {...data.readings,...detailsFor(data)?.readings};
   const key = vehicleKey(liveCars, garage.active);
   const pref = (preferences[key] ??= {});
   const im6 = label.includes("IM6");
@@ -1223,6 +1255,20 @@ function liveModel() {
     c[field === "battery" ? "soc" : field === "range" ? "miles" : field] = item.value;
   c.charging = values.charging?.value;
   return c;
+}
+function detailsFor(car) {
+  return car?.target && ownerDetails?.target === car.target && ownerDetails.expires > Date.now()
+    ? ownerDetails : null;
+}
+function vehicleLocation() {
+  const car = liveCars[garage.active];
+  const details = detailsFor(car);
+  const fix = details?.location;
+  return btn("tab-Home","‹ Home") + "<section><h2>Vehicle location</h2><p>" +
+    (fix ? escapeText(fix.latitude+", "+fix.longitude+" · "+new Date(fix.updated).toLocaleString("en-GB"))
+      : escapeText(details ? "MG did not report a dated GPS fix." : car?.controlReason || "No location is loaded.")) +
+    "</p>" + (car?.commands?.includes("read_details") ? btn("remote-read_details","Read cabin and location") : "") +
+    "</section>";
 }
 function liveReport() {
   const data = liveCars[garage.active];
@@ -1234,7 +1280,7 @@ function liveReport() {
     charging: "Charging",
   };
   return `<section><h2>Last report</h2>${
-    Object.entries(data.readings)
+    Object.entries({...data.readings,...detailsFor(data)?.readings})
       .map(([key, item]) =>
         row(
           names[key],
@@ -1274,8 +1320,8 @@ function render() {
     Garage: () => carPicker(labels),
     Vehicle: () => statusScreen(c, labels),
     Equipment: () => btn("tab-Vehicle","‹ Vehicle") + vehicleView(c),
-    Key: () => btn("tab-Home","‹ Home") + "<section><h2>Keyless start</h2><p>Bluetooth key pairing is unavailable in this build.</p></section>",
-    Location: () => btn("tab-Home","‹ Home") + "<section><h2>Vehicle location</h2><p>Address unavailable. This build does not request GPS coordinates.</p>" + btn("tab-Trips","Trip planner") + "</section>",
+    Key: () => btn("tab-Home","‹ Home") + "<section><h2>Keyless start</h2><p>Use the manufacturer’s key or digital key. The connected MG client does not provide a supported remote start command.</p></section>",
+    Location: () => vehicleLocation(),
     Trips: () => tripScreen(c),
     Charges: () => btn("tab-Charging","‹ Charging") + chargeBreakdown(c),
     Plan: () => btn("tab-Charging","‹ Charging") + (hosted ? liveReport() : energy(c)),
@@ -1334,7 +1380,15 @@ function statusScreen(c, labels) {
   const sideValue = hosted ? null : group === "Tyres" ? "2.5 bar" : group === "Lights" ? "Off" : group === "Interior" ? null : "Closed";
   if (!["Lights","Interior"].includes(group)) values[group].push(...sides.map(name=>[name,sideValue]));
   const corner = name => `<div>${icon("Vehicle")}<br>${sideValue || "—"}<small>${name}</small></div>`;
-  return `<h1>Vehicle</h1><div class="split"><div>
+  const data = hosted ? liveCars[garage.active] : null;
+  const freshest = data ? Object.values(data.readings || {}).map(item => Date.parse(item.updated))
+    .filter(Number.isFinite).reduce((mostRecent, timestamp) => Math.max(mostRecent, timestamp), 0) : 0;
+  const statusNote = data ? (data.connection === "disconnected"
+    ? "Reconnect MG iSMART from Account → Manage profiles."
+    : !freshest ? "Home Assistant has no dated readings for this vehicle."
+    : "Last reported " + new Date(freshest).toLocaleString("en-GB")
+      + (Date.now()-freshest > 30*60000 ? " · Stale" : "")) : "";
+  return `<h1>Vehicle</h1>${statusNote ? "<p>"+escapeText(statusNote)+"</p>" : ""}<div class="split"><div>
     <div class="segments">${btn("panel-Doors","Status","on")}${btn("tab-Records","Ownership folder")}</div>
     <h1>${labels[garage.active]}</h1><small>${hosted ? "Home Assistant" : "Sample readings"}</small>
     <section class="quarters">${corner(sides[0])}${corner(sides[1])}
@@ -1345,7 +1399,9 @@ function statusScreen(c, labels) {
     <div><h1>${group==="Doors"?"Doors & locks":group}</h1><section class="doors">
     ${values[group].map(([key,v])=>`<div class="row">${icon(key==="Central locking"?"Lock":"Vehicle")}<div>${key}</div><span>${(hosted && !["Cabin","Central locking"].includes(key) ? null : v) ?? "Not reported"}</span></div>`).join("")}</section>
     <p>Check the parking brake at the vehicle.</p>
-    <section>${linkTo("Equipment","Vehicle & equipment")}${linkTo("Summary","All reported data","Activity")}${linkTo("Location","Vehicle location","Range")}</section>
+    <section>${linkTo("Equipment","Vehicle & equipment")}${linkTo("Summary","All reported data","Activity")}${linkTo("Location","Vehicle location","Range")}
+    ${data?.commands?.includes("read_details") ? btn("remote-read_details","Read cabin and location") : ""}
+    ${group === "Windows" && data?.commands?.includes("close_windows") ? btn("remote-close_windows","Close door windows") : ""}</section>
     </div></div>`;
 }
 function chargeHistory(c) {

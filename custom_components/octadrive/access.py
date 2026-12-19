@@ -7,11 +7,13 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from time import monotonic
 
-from .direct import PRIVATE_REQUEST
+from saic_ismart_client_ng.api.vehicle.windows.schema import DoorWindowsAction
+
+from .direct import PRIVATE_REQUEST, live_details
 
 ACTIONS = ("lock", "unlock")
 OWNER_COMMANDS = {
-    "start_ac": ("start_ac", {}),
+    "start_ac": ("control_climate", {"fan_speed": 2, "ac_on": True, "temperature_idx": 8}),
     "stop_ac": ("stop_ac", {}),
     "ventilate": ("start_ac_blowing", {}),
     "defrost": ("start_front_defrost", {}),
@@ -21,6 +23,8 @@ OWNER_COMMANDS = {
     "wheel_off": ("control_heated_steering_wheel", {"enable": False}),
     "start_charge": ("control_charging", {"stop_charging": False}),
     "stop_charge": ("control_charging", {"stop_charging": True}),
+    "close_windows": ("control_door_windows", {"action": DoorWindowsAction.CLOSE}),
+    "read_details": ("get_vehicle_status", {}),
 }
 CONFIRM_SECONDS = 45
 COOLDOWN_SECONDS = 30
@@ -33,9 +37,10 @@ class DoorRequest:
     nonce: str
     expires: float
     grant: str
+    owner: bool = False
 
     def still_allowed(self, target, uid):
-        if self.action in OWNER_COMMANDS:
+        if self.owner:
             return (
                 self.vehicle == target.handle
                 and monotonic() < self.expires
@@ -46,6 +51,7 @@ class DoorRequest:
             self.vehicle == target.handle
             and monotonic() < self.expires
             and target.grants.get(uid) == self.grant
+            and monotonic() < target.grant_expiry.get(uid, 0)
         )
 
 
@@ -78,9 +84,23 @@ def add_door_controls(car, target, actor, data, uid, browser, users):
     if target.driver_only:
         car["driverOnly"] = True
     if not available(target) or not target.owner_verified:
+        if data["owner"] == uid:
+            car["controlReason"] = (
+                "MG owner authorisation is unavailable. Check the MG account connection."
+            )
         return
+    if data["owner"] == uid and not personal(target, browser):
+        car["controlReason"] = (
+            "MG is connected in another Home Assistant session. Reconnect MG from this device to enable controls."
+        )
     if data["owner"] == uid and personal(target, browser):
         car["paused"] = target.paused
+        if not target.paused:
+            car["commands"] = [
+                key
+                for key, (method, _) in OWNER_COMMANDS.items()
+                if callable(getattr(target.api, method, None))
+            ]
         car["activity"] = [
             {
                 "time": when,
@@ -100,7 +120,9 @@ def add_door_controls(car, target, actor, data, uid, browser, users):
             for user in data["viewers"]
             if user in users
         ]
-    if authorized(actor, target, uid, browser):
+    if (actor is target and personal(target, browser) and not target.paused) or authorized(
+        actor, target, uid, browser
+    ):
         car["doors"] = True
     if "drivers" in car or "doors" in car:
         car["target"] = target.handle
@@ -151,11 +173,15 @@ async def handle_door_request(payload, actor, target, data, uid, browser):
     door = payload.get("door")
     if not isinstance(door, str):
         return denied
-    owner_command = owner and door in OWNER_COMMANDS
+    owner_command = owner and (door in OWNER_COMMANDS or door in ACTIONS)
     if not owner_command and (
         door not in ACTIONS or not authorized(actor, target, uid, browser)
     ):
         return denied
+    if owner_command and door in OWNER_COMMANDS:
+        method, _ = OWNER_COMMANDS[door]
+        if not callable(getattr(actor.api, method, None)):
+            return {"status": "unsupported"}
     if operation == "prepare":
         nonce = secrets.token_urlsafe()
         actor.challenge = DoorRequest(
@@ -164,6 +190,7 @@ async def handle_door_request(payload, actor, target, data, uid, browser):
             nonce,
             monotonic() + CONFIRM_SECONDS,
             target.grants.get(uid, ""),
+            owner and (door not in ACTIONS or uid not in target.grants),
         )
         return {"status": "confirm", "nonce": nonce}
 
@@ -177,7 +204,7 @@ async def handle_door_request(payload, actor, target, data, uid, browser):
     ):
         return denied
     result = await _send_door_request(challenge, actor, target, uid, browser)
-    if challenge.vehicle == target.handle:
+    if challenge.vehicle == target.handle and door != "read_details":
         target.history.appendleft((datetime.now(UTC).isoformat(), uid, door, result["status"]))
     return result
 
@@ -203,7 +230,11 @@ async def _send_door_request(challenge, actor, target, uid, browser):
                 or not challenge.still_allowed(target, uid)
                 or not personal(actor, browser)
                 or not available(target)
-                or (challenge.action in ACTIONS and not authorized(actor, target, uid, browser))
+                or (
+                    shared
+                    and challenge.action in ACTIONS
+                    and not authorized(actor, target, uid, browser)
+                )
             ):
                 return {"status": "denied"}
             kwargs = {}
@@ -211,11 +242,17 @@ async def _send_door_request(challenge, actor, target, uid, browser):
                 if shared:
                     return {"status": "denied"}
                 method, kwargs = OWNER_COMMANDS[challenge.action]
-                command = getattr(api, method)
+                command = getattr(api, method, None)
+                if not callable(command):
+                    return {"status": "unsupported"}
             else:
                 command = api.lock_vehicle if challenge.action == "lock" else api.unlock_vehicle
             dispatched = True
             result = await command(vin, **kwargs)
+            if challenge.action == "read_details" and result is not None:
+                if not personal(actor, browser) or not challenge.still_allowed(target, uid):
+                    return {"status": "denied"}
+                return {"status": "reported", **live_details(result)}
             if result is None or getattr(result, "failureType", None) not in (None, 0):
                 return {"status": "unknown"}
             return {"status": "submitted"}
