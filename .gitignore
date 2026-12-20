@@ -13,3 +13,9 @@ __pycache__/
 .pytest_cache/
 .venv/
 *.pyc
+.build/
+*.jar
+*.p12
+/OctaDrive-Local.html
+/custom_components/octadrive/vehicle-art.json
+.ruff_cache/

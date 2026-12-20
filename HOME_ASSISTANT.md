@@ -1,4 +1,4 @@
-# OctaDrive for Home Assistant OS · 0.3.0a2 alpha
+# OctaDrive for Home Assistant OS · 0.3.0a5 alpha
 
 Choose **MG iSMART UK / EU · Direct** to connect without MQTT or a separate gateway. The optional MQTT mode still supports existing installations. This is an unofficial alpha build with read-only access by default. Both models need live verification.
 
@@ -10,7 +10,7 @@ For a first test without car credentials, follow the [Cloud sign-in instructions
 2. Open **HACS → ⋮ → Custom repositories**. Paste `https://github.com/unlisted64-jpg/OctaDrive`, select **Integration**, then **Add**. Find **OctaDrive (Alpha)** in HACS and select **Download**. If a version selector appears, choose the default branch containing the alpha. For a manual install instead, extract the ZIP and merge its `custom_components/octadrive` folder into `/config/custom_components/`. Use only one installation method.
 3. Restart Home Assistant. It needs internet access to install [mg-saic-client 0.11.0](https://pypi.org/project/mg-saic-client/0.11.0/). Avoid installing another integration that supplies a conflicting version of the same Python package.
 4. In **Settings → Devices & services → Add integration → OctaDrive**, choose **MG iSMART UK / EU · Direct**. Choose a vehicle label, the driver's Home Assistant account and any additional viewers. Repeat for each car. Remove and re-add a profile to change its viewers.
-5. In **Settings → Dashboards → Resources**, add `/octadrive/octadrive-card.js?v=0.3.0a2` as a JavaScript module. Enable advanced mode in your profile if needed. The integration serves this file directly. When upgrading from 0.2, replace the old /local resource URL and avoid loading both scripts. Reload the dashboard. Add a manual card with this YAML.
+5. In **Settings → Dashboards → Resources**, add `/octadrive/octadrive-card.js?v=0.3.0a5` as a JavaScript module. Enable advanced mode in your profile if needed. The integration serves this file directly. When upgrading from 0.2, replace the old /local resource URL and avoid loading both scripts. Reload the dashboard. Add a manual card with this YAML.
 
 ```yaml
 type: custom:octadrive-garage
@@ -26,7 +26,7 @@ type: custom:octadrive-garage
 
 1. Confirm each driver has permission from the other owner and that MG itself has authorised the vehicle for the driver's personal account. Check the official iSMART vehicle sharing settings in each direction. Availability varies. A Bluetooth digital key alone may not grant cloud access.
 2. Each driver connects their own direct profile on their own trusted device. When the MG account shows multiple vehicles, use the VIN ending for your own primary car. A person with no primary vehicle can use **Shared driver only**. Include them as a viewer on each intended car.
-3. On each vehicle card, the owner chooses **Allow door access** next to the other driver's name. You can grant your own access too. Only the browser session that connected the owner account can grant or revoke. If MG does not identify the owner, door settings stay hidden.
+3. On each vehicle card, the owner chooses **Allow door access** next to the other driver's name. The verified owner can use their own doors without granting themselves access. Choose 15 minutes, 30 minutes, one hour or one day for another driver. Only the session that connected the owner account can grant or revoke. If MG does not identify the owner, door settings stay hidden.
 4. In the driver's connected browser choose **Lock doors** or **Unlock doors** on the correct car. Only test with permission, while parked, in sight of the car, with a physical key available. Confirm the exact action within 45 seconds. Each request checks the driver's MG vehicle list again. A shared driver must appear as a subaccount for the target VIN. MG may still reject a command. Check the car directly before relying on the result. A submitted request is not proof of the actual lock state.
 5. **Revoke access** removes the local door grant. Disconnecting the car clears its grants. Restarting Home Assistant also clears grants. Revoke official MG sharing separately if you want to withdraw all access. A command already sent cannot be recalled. For a lost device also revoke its Home Assistant sessions.
 
@@ -36,11 +36,17 @@ Each door grant allows both lock and unlock, so grant only to trusted people. Th
 
 The dashboard calls the authenticated Home Assistant garage route. The server signs in to the EU MG service and requests the account's vehicle list and the selected car's saved status. Regular polling uses the saved status only. Door commands are separate, deliberate requests. The card checks Home Assistant every 30 seconds while mounted. An active profile requests an updated MG cache at most once per ten minutes while viewed. Refresh does not force a new vehicle reading.
 
-Only valid dated battery percentage, estimated electric range and charging flag are displayed when supplied. MG's saved readings may be incomplete or old. Treat these as estimates until compared with the vehicle. An account with no dated cache may connect without displaying readings. Direct mode is private to the configured users by default. Optional sensors follow normal Home Assistant permissions and may be recorded in history. Each Home Assistant driver has one direct slot. Use separate authorised MG accounts. Phone-only, MFA challenge and non-EU MG sign-ins are not implemented.
+The saved report can supply battery, range, cabin temperature, charging and lock state. The detailed request can also return tyres, windows, individual doors, lights, seats, voltage, odometer and a dated location. The charging management request uses its retrieval time because MG supplies no timestamp for that response. MG's saved readings may be incomplete or old. Treat these as estimates until compared with the vehicle. An account with no dated cache may connect without displaying readings. Direct mode is private to the configured users by default. Optional sensors follow normal Home Assistant permissions and may be recorded in history. Each Home Assistant driver has one direct slot. Use separate authorised MG accounts. Phone-only, MFA challenge and non-EU MG sign-ins are not implemented.
+
+## Charging and comfort
+
+**Account → More car controls** groups available commands. Commands require the same signed-in Home Assistant session that connected MG. On supported cars, review an A/C temperature, seat level, battery target, AC current, battery heater or charging window. The schedule uses the vehicle’s local clock. Check the charger and cable ratings before changing current. A submitted request still needs verification at the car. Bluetooth keys, remote start, window locking and vehicle-to-load control are unavailable.
+
+Enable **Record charging and distance in the background** under **Settings → Devices & services → OctaDrive → Configure** on each direct profile. Reconnect MG after the reload. In **Charging → Charging insights**, check the recording status. Home Assistant polls saved reports every ten minutes while connected and keeps up to 200 observations over 90 days. A distance entry can cover several journeys and reports can be missed in gaps.
 
 ## Privacy boundary
 
-The password passes through your Home Assistant server to authenticate with the unofficial MG client. OctaDrive stores no MG password, VIN or session token in config entries. The label and selected HA user IDs are saved. The MG client holds the session, email and selected vehicle reference in memory. MG responses can include GPS and other account information. OctaDrive excludes those fields from the card. No OctaDrive cloud service receives data.
+The password passes through your Home Assistant server to authenticate with the unofficial MG client. OctaDrive stores no MG password, VIN or session token in config entries. The label and selected HA user IDs are saved. The MG client holds the session, email and selected vehicle reference in memory. The normal garage refresh excludes GPS. Only an authenticated, verified owner can explicitly request a dated position. Detailed readings expire after five minutes. Android asks before passing the position to a map app. The optional history recorder keeps charge observations and distance changes on the Home Assistant server, without route coordinates. No OctaDrive cloud service receives data.
 
 Use a valid trusted TLS certificate, block insecure HTTP and keep the server off the public internet. Use a VPN alongside HTTPS away from home. Only trust proxies you operate, strip untrusted forwarded headers and secure the backend hop. The integration checks the scheme reported by Home Assistant. It cannot enforce encryption beyond that boundary. Disable request-body logging, tracing and debug captures. Administrators, custom cards, other code on your server and devices with active sessions remain trusted. Protect the host and use [encrypted backups](https://www.home-assistant.io/more-info/backup-emergency-kit/). Backup encryption does not encrypt the running system.
 
@@ -50,4 +56,4 @@ If you already run the [SAIC MQTT gateway](https://github.com/SAIC-iSmart-API/sa
 
 ## Tests
 
-Use Python 3.14 with Home Assistant Core 2026.12.2, mg-saic-client 0.11.0, pytest and pytest-asyncio. Run `python -m pytest -q test_octadrive.py`. These tests use synthetic data. They do not verify your network, the live MG service or either vehicle.
+Use Python 3.14 with Home Assistant Core 2026.12.2, mg-saic-client 0.11.0, pytest and pytest-asyncio. Run `python -m pytest -q`. These tests use synthetic data. They do not verify your network, the live MG service or either vehicle.
