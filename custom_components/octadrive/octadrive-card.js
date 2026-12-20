@@ -1,16 +1,32 @@
 const GARAGE_API = "octadrive/garage";
 const CARD_COMMANDS = {
-  start_ac:"Start A/C", stop_ac:"Stop A/C", ventilate:"Fan only",
-  defrost:"Front defrost", rear_on:"Rear heat on", rear_off:"Rear heat off",
-  wheel_on:"Wheel heat on", wheel_off:"Wheel heat off",
-  start_charge:"Start charging", stop_charge:"Stop charging",
-  close_windows:"Close door windows", read_details:"Read cabin and location",
+  read_charge:"Read charging details", flash_lights:"Flash lights only",
+  current_6:"6 A", current_8:"8 A", current_16:"16 A", current_max:"Maximum",
+  battery_heat_on:"Start battery heating", battery_heat_off:"Stop battery heating",
+  schedule_charge:"Set charging schedule", schedule_off:"Clear charging schedule and reset stored times",
+  start_charge: "Start charging",
+  stop_charge: "Stop charging",
+  start_ac: "Start A/C",
+  stop_ac: "Stop A/C",
+  defrost: "Front defrost",
+  ventilate: "Ventilate",
+  rear_on: "Rear heat on",
+  rear_off: "Rear heat off",
+  wheel_on: "Wheel heat on",
+  wheel_off: "Wheel heat off",
+  close_windows: "Close door windows",
+  read_details: "Read cabin and location",
 };
+for (let t=17;t<=28;t++) CARD_COMMANDS["ac_"+t]="Start A/C at "+t+" °C";
+for (let p=40;p<=100;p+=10) CARD_COMMANDS["target_"+p]="Set charge limit to "+p+"%";
+for (const side of ["left","right"]) for (let level=0;level<=3;level++)
+  CARD_COMMANDS["seat_"+side+"_"+level]="Front "+side+" heat · "+(level||"Off");
 class OctaDriveGarage extends HTMLElement {
   constructor() {
     super();
     this.attachShadow({ mode: "open" });
     this.sequence = 0;
+    this.demoOnly=false;
   }
 
   setConfig(config) {
@@ -40,6 +56,7 @@ class OctaDriveGarage extends HTMLElement {
 
   disconnectedCallback() {
     clearInterval(this.timer);
+    clearTimeout(this.expireTimer);
     this.editing = false;
     this.sequence++;
     this.details = null;
@@ -47,7 +64,7 @@ class OctaDriveGarage extends HTMLElement {
   }
 
   async refresh() {
-    if (this.editing) return;
+    if (this.editing || this.shadowRoot?.activeElement?.matches("select,input")) return;
     const sequence = ++this.sequence;
     if (location.protocol !== "https:") {
       this.render("Open Home Assistant over HTTPS to view your vehicles.");
@@ -77,6 +94,7 @@ class OctaDriveGarage extends HTMLElement {
               : "No vehicles available to this account.",
           selected,
         );
+        this.onGarageRefresh?.(selected);
       }
     } catch {
       if (sequence === this.sequence) this.render("OctaDrive unavailable");
@@ -109,17 +127,26 @@ class OctaDriveGarage extends HTMLElement {
     };
     add(section, "p", labels[car.connection] || "No connection");
     if (car.controlReason) add(section, "p", car.controlReason);
+    if (typeof car.historyEnabled==="boolean")
+      add(section,"p",car.historyEnabled?"Background history · "+car.historyStatus:"Background history is off in this profile’s integration options.");
     if (car.drivers) {
       add(section, "button", car.paused ? "Resume controls" : "Pause all controls").onclick =
         () => this.doorAction(car, null, car.paused ? "resume" : "pause");
     }
     if (car.drivers && !car.paused) {
-      add(section, "p", "Who can lock and unlock this car for the next hour?");
+      add(section, "p", "Who can lock and unlock this car?");
+      const minutes=add(section,"select");
+      minutes.setAttribute("aria-label","Duration of new door grants");
+      for (const n of [15,30,60,1440]) {
+        const option=add(minutes,"option",n<60?n+" minutes":n===60?"1 hour":"24 hours");
+        option.value=String(n);
+        option.selected=n===60;
+      }
       for (const driver of car.drivers) {
         const row = add(section, "div");
         add(row, "span", driver.name);
         add(row, "button", driver.allowed ? "Revoke access" : "Allow door access").onclick =
-          () => this.doorAction(car, driver);
+          () => this.doorAction(car, driver, null, {minutes:Number(minutes.value)});
       }
     }
     if (car.doors) {
@@ -130,9 +157,40 @@ class OctaDriveGarage extends HTMLElement {
       }
     }
     if (!car.paused && Array.isArray(car.commands)) {
-      for (const command of car.commands) {
-        if (CARD_COMMANDS[command])
-          add(section,"button",CARD_COMMANDS[command]).onclick = () => this.doorAction(car,null,command);
+      const options = car.commands.filter(k=>Object.hasOwn(CARD_COMMANDS,k));
+      const menu=add(section,"details");
+      menu.open=this.openControls===car.target;
+      menu.ontoggle=()=>{ if (menu.isConnected) this.openControls=menu.open?car.target:null; };
+      add(menu,"summary","Vehicle controls");
+      for (const command of options) {
+        if (command.startsWith("read_")) {
+          add(section,"button",CARD_COMMANDS[command]).onclick=()=>this.doorAction(car,null,command);
+        } else if (!/^(ac_|target_|seat_|current_|schedule_charge$)/.test(command)) {
+          add(menu,"button",CARD_COMMANDS[command]).onclick=()=>this.doorAction(car,null,command);
+        }
+      }
+      for (const [prefix,title] of [["ac_","A/C"],["target_","Battery target"],["seat_left_","Left seat"],["seat_right_","Right seat"],["current_","AC current"]]) {
+        const presets=options.filter(k=>k.startsWith(prefix));
+        if (!presets.length) continue;
+        const row=add(menu,"div");
+        const setting=add(row,"select");
+        setting.setAttribute("aria-label",title);
+        for (const key of presets) add(setting,"option",(prefix==="current_"?"AC current · ":"")+CARD_COMMANDS[key]).value=key;
+        add(row,"button","Review").onclick=()=>this.doorAction(car,null,setting.value);
+      }
+      if (options.includes("schedule_charge")) {
+        add(menu,"p","Charging window on the car clock");
+        const inputs=["Start","End"].map(k=>{
+          const input=add(menu,"input");
+          input.type="time";
+          input.setAttribute("aria-label",k);
+          return input;
+        });
+        add(menu,"button","Review schedule").onclick=()=>{
+          const [start,end]=inputs.map(el=>el.value);
+          if (!start || !end || start===end) return window.alert("Choose two different times.");
+          this.doorAction(car,null,"schedule_charge",{start,end});
+        };
       }
     }
     if (car.owner) this.accountPanel(section, car, add);
@@ -158,6 +216,8 @@ class OctaDriveGarage extends HTMLElement {
           const { status } = await this.post(data);
           if (sequence !== this.sequence) return;
           if (["disconnected", "connected", "no_data"].includes(status)) {
+            this.details = null;
+            this.dispatchEvent(new CustomEvent("garage-updated"));
             this.editing = false;
             await this.refresh();
             return;
@@ -179,6 +239,7 @@ class OctaDriveGarage extends HTMLElement {
         this.refresh();
       };
       if (car.connection !== "disconnected") {
+        if (!window.confirm("Disconnect MG for "+car.model+"? This stops background updates until you reconnect.")) return cancel();
         await submit({ action: "disconnect" });
         return;
       }
@@ -211,7 +272,7 @@ class OctaDriveGarage extends HTMLElement {
     };
   }
 
-  async doorAction(car, driver, door) {
+  async doorAction(car, driver, door, options={}) {
     if (this.editing || location.protocol !== "https:") return;
     this.editing = true;
     const sequence = ++this.sequence;
@@ -233,19 +294,22 @@ class OctaDriveGarage extends HTMLElement {
             driver.name +
             " to physically lock and unlock " +
             car.model +
-            " for one hour? They also need their own MG permission.";
+            " for "+options.minutes+" minutes? They also need their own MG permission.";
         if (!window.confirm(question)) return;
-        result = await send(driver.allowed ? "revoke" : "grant", { driver: driver.key });
+        result = await send(driver.allowed ? "revoke" : "grant", { driver: driver.key, ...(!driver.allowed && options) });
       } else {
-        const prepared = await send("prepare", { door });
+        const prepared = await send("prepare", { door, ...options });
         if (sequence !== this.sequence) return;
         if (prepared.status !== "confirm" || !prepared.nonce) {
           window.alert("Door access unavailable. Refresh and check permissions.");
           return;
         }
         const word = CARD_COMMANDS[door] ? "SEND" : door.toUpperCase();
-        const action = CARD_COMMANDS[door] || door + " doors";
-        const instruction = door === "read_details"
+        const action = (door.startsWith("current_")?"Set AC current to ":"")+(CARD_COMMANDS[door] || door + " doors")+
+          (door==="schedule_charge"?" "+options.start+"–"+options.end+" on the car clock":"");
+        const instruction = door.startsWith("current_")
+          ? "Check the cable and charger ratings before changing the current."
+          : door.startsWith("read_")
           ? "This requests fresh status and may wake the car."
           : door === "close_windows"
             ? "Check the parked car and make sure all windows are clear."
@@ -254,18 +318,21 @@ class OctaDriveGarage extends HTMLElement {
           window.prompt(
             action + " on " + car.model + ". " + instruction +
             " Type " + word + " to confirm within 45 seconds."
-          ) !== word
+          ) !== word || sequence !== this.sequence
         )
           return;
-        result = await send("confirm", { door, nonce: prepared.nonce });
+        result = await send("confirm", { door, nonce: prepared.nonce, ...options });
       }
       if (sequence !== this.sequence || result.status === "updated") return;
       if (result.status === "reported") {
-        this.details = {target:car.target, readings:result.readings, location:result.location, expires:Date.now()+300000};
+        if (this.details?.target!==car.target) this.details={target:car.target};
+        this.details[door]={...result,expires:Date.now()+300000};
+        this.expireReports();
         return;
       }
       window.alert(
         {
+          no_data: "MG did not return valid readings.",
           submitted: "Request submitted. Check the result at the vehicle.",
           denied: "Permission denied or confirmation expired.",
           wait: "Wait at least 30 seconds between door requests.",
@@ -279,9 +346,29 @@ class OctaDriveGarage extends HTMLElement {
     } finally {
       if (sequence === this.sequence) {
         this.editing = false;
-        this.refresh();
+        await this.refresh();
       }
     }
+  }
+
+  expireReports() {
+    clearTimeout(this.expireTimer);
+    if (!this.details) return;
+    const times=[];
+    for (const key of ["read_details","read_charge"]) {
+      const report=this.details[key];
+      if (!report) continue;
+      if (report.expires<=Date.now()) delete this.details[key];
+      else times.push(report.expires);
+    }
+    if (!times.length) this.details=null;
+    else this.expireTimer=setTimeout(()=>{
+      this.expireReports();
+      this.shadowRoot?.querySelectorAll?.("[data-expiry]").forEach(node=>{
+        if (Number(node.dataset.expiry)<=Date.now()) node.remove();
+      });
+      this.refresh();
+    },Math.max(1, Math.min(...times)-Date.now()));
   }
 
   render(message, cars = []) {
@@ -306,6 +393,8 @@ class OctaDriveGarage extends HTMLElement {
       div {padding:5px 0}
       small,p {color:var(--secondary-text-color)}
       strong {text-align:right; font-variant-numeric:tabular-nums}
+      select {max-width:80%;padding:9px;background:var(--card-background-color,#263442);color:inherit}
+      details {padding:12px 0} summary {cursor:pointer}
       small {display:block; font-size:12px; font-weight:400}
       button {color:var(--primary-color); background:none; border:0; cursor:pointer; padding:10px}
       input {box-sizing:border-box; display:block; width:100%; color:inherit;
@@ -322,12 +411,31 @@ class OctaDriveGarage extends HTMLElement {
       add(section, "h3", car.model);
       if (car.connection) this.connectionPanel(section, car, add);
       if (car.driverOnly) continue;
-      const details = car.target && this.details?.target === car.target
-        && this.details.expires > Date.now() ? this.details : null;
+      const cached=car.target && car.target===this.details?.target && car.drivers && !car.paused ? this.details : null;
+      const report=key=>cached?.[key]?.expires>Date.now() && car.commands?.includes(key)?cached[key]:null;
+      const details=report("read_details"), charging=report("read_charge");
       if (details) {
-        const fix = details.location;
-        add(section,"p", fix ? "Location · "+fix.latitude+", "+fix.longitude+" · "+
+        const fix=details.location;
+        const place=add(section,"p",fix ? "Location · "+fix.latitude+", "+fix.longitude+" · "+
           new Date(fix.updated).toLocaleString("en-GB") : "MG did not report a dated GPS fix.");
+        place.setAttribute("data-expiry",String(details.expires));
+      }
+      const units={outside:" °C",voltage:" V",odometer:" km",journeyKm:" km",todayKm:" km",sinceChargeKm:" km",
+        chargeTarget:"%",packCurrent:" A",packPower:" kW",packVoltage:" V",chargeMinutes:" min"};
+      for (const data of [details,charging]) {
+        if (!data) continue;
+        for (const [key,item] of Object.entries(data.readings||{})) {
+          if (["battery","range","cabin","charging","locked"].includes(key)) continue;
+          const row=add(section,"div");
+          row.setAttribute("data-expiry",String(data.expires));
+          const name=key.replace(/Km$/,"").replace(/[A-Z]/g,c=>" "+c.toLowerCase());
+          add(row,"span",name[0].toUpperCase()+name.slice(1));
+          const value=typeof item.value==="boolean" ?
+            (/Door$|Window$|^(bonnet|boot|sunroof)$/.test(key)?(item.value?"Open":"Closed"):(item.value?"Yes":"No")) :
+            item.value+(key.startsWith("tyre")?" bar":units[key]||"");
+          const cell=add(row,"strong",value);
+          add(cell,"small",(data.timeSource==="retrieved"?"Retrieved ":"")+new Date(item.updated).toLocaleString("en-GB"));
+        }
       }
       for (const [key, label, suffix] of [
         ["battery", "Battery", "%"],
@@ -336,12 +444,14 @@ class OctaDriveGarage extends HTMLElement {
         ["charging", "Charging"],
         ["locked", "Doors"],
       ]) {
-        const item = details?.readings?.[key] || car.readings?.[key];
+        const live=details?.readings?.[key], saved=car.readings?.[key];
+        const item=live && !(Date.parse(saved?.updated)>Date.parse(live.updated))?live:saved;
         if (!item) {
           add(section, "p", label + " not reported");
           continue;
         }
         const row = add(section, "div");
+        if (item===live) row.setAttribute("data-expiry",String(details.expires));
         add(row, "span", label);
         const value =
           key === "locked"

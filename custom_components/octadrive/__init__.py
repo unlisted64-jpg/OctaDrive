@@ -185,10 +185,14 @@ class GarageView(HomeAssistantView):
                     if session:
                         car = await session.snapshot(data, user.id == data["owner"])
                         if not session.closed:
-                            if user.id == data["owner"] and (
-                                history := hass.data["octadrive_history"].get(key)
-                            ):
-                                car["recordedHistory"] = history.events()
+                            if user.id == data["owner"] and not session.driver_only:
+                                history = hass.data["octadrive_history"].get(key)
+                                car["historyEnabled"] = history is not None
+                                if history is not None:
+                                    car["recordedHistory"] = history.events()
+                                    car["historyStatus"] = (
+                                        "paused" if session.paused else session.status
+                                    )
                             add_door_controls(
                                 car,
                                 session,

@@ -69,6 +69,8 @@ textarea{resize:vertical;min-height:76px}
 .hero img{max-width:124%}
 #screen,nav{max-width:720px}
 #screen{padding:0 4% 90px;background:#131619;overflow:clip}
+#screen.connected{padding-top:14px;padding-top:calc(14px + env(safe-area-inset-top,0px))}
+.connected>.split:first-child{margin-top:0}
 #screen:has(.dashboard){background:linear-gradient(#383d43,#131619 min(84vw,510px))}
 .sample{margin:0 -4.35% 14px;padding:6px 2.8%;font-size:15px;color:#92c6ff;background:#373c42;border:0;position:sticky;top:0;z-index:2}
 .sample button{font-size:15px;min-height:46px;color:inherit}
@@ -144,6 +146,64 @@ body{background:#131619}
 .carChoice[aria-current=true]{outline:1px solid #78b9fb}
 .appearancePreview img{display:block;width:100%;max-height:220px;object-fit:contain}
 .appearancePreview.black img{filter:grayscale(.89) brightness(.83) contrast(1.04)}
+.filterDefs{position:absolute;width:0;height:0;pointer-events:none}
+#screen .painted{filter:url(#finish)}
+#appTint{height:50px;padding:4px;border-radius:13px}
+.paints{margin:12px 0}
+.paints button{flex-grow:1}
+.fallbackCabin{display:block;width:94%;height:auto;max-height:420px;margin:auto;grid-column:span 2}
+.controlSet{margin:12px 0 18px}.controlSet .flex button{flex:1 1 40%;min-height:50px}
+.controlSet label{display:block;margin:17px 0 6px}
+.controlSet select{display:block;width:100%;margin-top:5px}
+.quarters{background:linear-gradient(165deg,#22262a,#191c1f);border:none;margin:6px auto}
+.quarters svg:not(.fallbackCabin),.doors svg,.quickLinks svg{color:#8dc5ff}
+.quarters>div{padding:3px 0;line-height:1.65}.quarters small{margin-top:0}
+.doors .row{gap:12px;padding:14px 0;border-bottom-color:#ffffff1c}
+.doors .row>span{max-width:44%}
+.quickLinks{display:grid;grid-template-columns:repeat(4,1fr);margin:14px 0 18px}
+.quickLinks button{background:none;padding:0 2px}
+.quickLinks svg{width:44px;height:44px;padding:10px;border-radius:50%;background:#243444}
+.quickLinks small{font-size:12px;margin-top:5px;color:inherit}
+.month h2{margin:0}.month button{font-size:23px;padding:4px 16px}
+.bars{display:flex;align-items:stretch;gap:6px;height:98px;padding:4px 0;border-bottom:1px solid var(--edge);margin-bottom:6px}
+.bars>div{flex:1;max-width:28px;display:flex;align-items:flex-end}
+.bars i{background:linear-gradient(#a6d8ff,#486fbb);width:100%;border-radius:6px 6px 0 0}
+.warning{background:#573c25;color:#ffdcad;padding:10px 17px;border-radius:16px}
+.row{overflow-wrap:anywhere}.row>div{max-width:100%}
+#screen select{max-width:100%}
+header .activeCar{background:none;color:var(--blue);padding:1px 0;font-weight:500;font-size:15px;min-height:30px;margin:0;text-align:left}
+header small{margin:0}
+.hero:not(.chargeArt){height:min(51vw,374px)}
+.hero:not(.chargeArt) img{transform:scale(1.325) translateY(0%)}
+.dashboard .tile{border-top:1px solid #586069}
+.dashboard .tile:before{display:none}
+.winter .dashboard .tile:before{display:block;top:-3px;height:4px}
+.winter .hero:after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 9% 33%,#fffb 0px,transparent 2px),radial-gradient(circle at 79% 16%,#fffa 0px,transparent 2px),radial-gradient(circle at 56% 11%,#fffa 0px,transparent 2px),radial-gradient(circle at 33% 87%,#fff8 0px,transparent 2px)}
+@media(min-width:560px){.split{gap:28px;position:relative}.split:before{content:"";position:absolute;left:50%;height:100%;width:1px;background:var(--edge)}.split h1{margin-bottom:8px}.split #search{min-height:62px;padding:17px 21px}.split .segments{max-width:100%}}
+@media(max-width:420px){.sample,.sample button{font-size:13px}.sample{gap:4px}.sample button{min-width:auto}.controls{flex-wrap:wrap}.quickLinks small{font-size:11px}}
+#screen.light{color-scheme:light;--blue:#15589e;--panel:#fff;--sub:#526074;--edge:#ccd4dd;background:#edf1f6;color:#162339}
+#screen.light.pageHome{background:linear-gradient(#c8d8ec,#eef3f8 480px)}
+.light .split section,.light section,.light .dashboard .tile,.light .tile,.light #features,.light nav,.light .quarters{background:#fff;border-color:#d2dae6}
+.light .sample,.light .quickLinks svg,.light button:not(.menu,.tile,.activeCar,.route,.quickLinks button,nav button),.light select,.light .split #vehicle,.light .segments{background:#dce6f2;color:#144776}
+.light .sample button,.light .doors svg,.light .quarters svg,.light .readings svg,.light .quickLinks svg,.light .readings span,.light nav button{color:#15589e}
+.light .split #search,.light input:not([type=range]),.light option,.light textarea{background:#fff;color:#142239;border-color:#cbd4df}
+.light .route{color:white}.light .row,.light .doors .row{border-color:#dbe3ea}
+#screen.light button.on,#screen.light button.primary,#screen.light .segments .on,.light nav button[aria-pressed=true] span{color:white;background:#275a94}
+#screen.light button.danger{background:#fbdfdf;color:#8f1d13}
+.light .hero{background:radial-gradient(ellipse 47% 12% at 50% 85%,#32445b60,transparent)}
+.doors .row{gap:7px;font-size:16px;overflow-wrap:normal}
+.doors .row>span{font-size:14px;flex-shrink:0}
+#screen .controlSet select,#screen .controlSet button{min-height:46px}
+@media(max-width:340px){.doors .row{font-size:15px}.doors .row>span{font-size:13px}}
+.weekdays{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
+.weekdays label{position:relative;text-align:center;font-size:13px}
+#screen .weekdays input{position:absolute;inset:0;opacity:0;height:100%;margin:0}
+.weekdays span{display:block;border-radius:18px;padding:12px 0;border:1px solid var(--edge)}
+.weekdays input:checked+span{background:#305180;color:#e4f1ff}
+.weekdays input:focus-visible+span{outline:2px solid var(--blue)}
+.carChoice{grid-template-columns:23% 1fr auto;min-height:80px}
+.carThumb{width:100%;max-height:68px;object-fit:contain;filter:grayscale(.85) contrast(1.1)}
+.controlSet :focus{outline:2px solid var(--blue)}
 </style>
 </head>
 <body>
@@ -285,7 +345,7 @@ async function api(path, options = {}) {
   if (auth !== requestingSession) throw Error("The Home Assistant session changed");
   if (response.status === 401) {
     auth = null;
-    ownerDetails = null;
+    clearLibrary();
     notes.clear();
     chargeObservations.clear();
     routes.clear();
@@ -296,33 +356,37 @@ async function api(path, options = {}) {
 }
 
 let sample = false;
+function updateGarage(cars) {
+  const selected = vehicleKey(liveCars, garage.active);
+  liveCars = cars.filter(c => !c.driverOnly && !!c.demo === sample);
+  if (ownerDetails && !liveCars.some(car => car.target === ownerDetails.target)) ownerDetails = null;
+  if (!sample) observeCharges(liveCars);
+  const desired = inAndroid && !sample ? preferredVehicle || selected : selected;
+  const index = liveCars.findIndex((_, i) => vehicleKey(liveCars, i) === desired);
+  garage.active = index < 0 ? 0 : index;
+  lastSync = Date.now();
+  connectionMessage = liveCars.length
+    ? ""
+    : "No cars available. Configure the OctaDrive integration or try a demo profile.";
+}
 async function sync(firstLogin = false) {
   const current = auth;
   const requestedDemo = sample;
-  const selected = vehicleKey(liveCars, garage.active);
   try {
     const response = await api("/api/octadrive/garage" + (sample ? "?demo=1" : ""));
     if (!response.ok) throw Error("Home Assistant HTTP " + response.status);
-    const cars = await response.json();
+    let cars = await response.json();
     if (!auth || auth !== current || requestedDemo !== sample) return;
-    liveCars = cars.filter((c) => !c.driverOnly && !!c.demo === sample);
-    if (!sample) observeCharges(liveCars);
     if (firstLogin && !cars.length && !sample) {
       const demos = await api("/api/octadrive/garage?demo=1");
       const available = demos.ok ? (await demos.json()).filter(c => c.demo === true) : [];
       if (auth !== current || sample !== requestedDemo) return;
       if (available.length) {
         sample = true;
-        liveCars = available;
+        cars = available;
       }
     }
-    const desired = inAndroid && !sample ? preferredVehicle || selected : selected;
-    const index = liveCars.findIndex((_, i) => vehicleKey(liveCars, i) === desired);
-    garage.active = index < 0 ? 0 : index;
-    lastSync = Date.now();
-    connectionMessage = liveCars.length
-      ? ""
-      : "No cars available. Configure the OctaDrive integration or try a demo profile.";
+    updateGarage(cars);
   } catch {
     if (inAndroid && auth !== current) return;
     liveCars = [];
@@ -393,6 +457,7 @@ async function signOut() {
     return;
   }
   const previous = auth;
+  clearLibrary();
   auth = null;
   sample = false;
   garage.active = 0;
@@ -425,6 +490,12 @@ function mountControls() {
     if (!root.isConnected || !auth) return;
     const card = document.createElement("octadrive-garage");
     card.setConfig({});
+    // Keep the other tabs current without remounting the card during a refresh.
+    const session = auth;
+    card.onGarageRefresh = cars => {
+      if (card.isConnected && auth === session && !sample) updateGarage(cars);
+    };
+    card.addEventListener("garage-updated",()=>{ownerDetails=null;sync();});
     card.hass = {
       user: { id: "current" },
       connection: root,
@@ -456,6 +527,11 @@ async function callGarageAPI(method, path, body) {
   return response.json();
 }
 const remoteLabels = {
+  lock:"Lock doors", unlock:"Unlock doors",
+  read_charge:"Read charging details", flash_lights:"Flash lights only",
+  current_6:"6 A", current_8:"8 A", current_16:"16 A", current_max:"Maximum",
+  battery_heat_on:"Start battery heating", battery_heat_off:"Stop battery heating",
+  schedule_charge:"Set charging schedule", schedule_off:"Clear charging schedule",
   start_charge: "Start charging",
   stop_charge: "Stop charging",
   start_ac: "Start A/C",
@@ -469,63 +545,83 @@ const remoteLabels = {
   close_windows: "Close door windows",
   read_details: "Read cabin and location",
 };
-function liveControls(type) {
-  const car = liveCars[garage.active];
-  if (!car?.drivers || !car.target || car.paused || sample)
-    return "<p>"+escapeText(car?.controlReason || "Owner controls unavailable in this session.")+"</p>";
-  const cmds = Object.keys(remoteLabels).filter(
-    (k) => !["close_windows","read_details"].includes(k) && k.endsWith("_charge") === (type === "charging")
-      && (!Array.isArray(car.commands) || car.commands.includes(k)),
-  );
-  return (
-    '<section><h2>Remote controls</h2><p>Available on supported models. Verify the parked vehicle before use.</p><div class="flex">' +
-    cmds.map((k) => btn("remote-" + k, remoteLabels[k])).join("") +
-    "</div></section>"
-  );
+for (let t=17;t<=28;t++) remoteLabels["ac_"+t]="Start A/C at "+t+" °C";
+for (let p=40;p<=100;p+=10) remoteLabels["target_"+p]="Set charge limit to "+p+"%";
+for (const side of ["left","right"]) for (let level=0;level<=3;level++)
+  remoteLabels["seat_"+side+"_"+level]="Front "+side+" heat · "+(level||"Off");
+function commandAllowed(car, command) {
+  if (!hosted || !auth || !car?.target || sample || car.paused || !Object.hasOwn(remoteLabels,command)) return false;
+  if (command==="lock" || command==="unlock") return car.doors===true;
+  return !!car.drivers && Array.isArray(car.commands) && car.commands.includes(command);
 }
+function liveControls(type) {
+  const car=liveCars[garage.active];
+  const commands=quickGroups[type].filter(k=>commandAllowed(car,k));
+  if (!commands.length && (!car?.drivers || !car.target || car.paused || sample))
+    return "<p>"+escapeText(car?.controlReason || "Controls unavailable for this session.")+"</p>"+(sample?"":btn("tab-Manage","Manage profiles"));
+  let fields="";
+  if (type==="climate") fields=commandOptions(car,/^ac_\d+$/,"acTemperature","Climate temperature","ac_22")+
+    commandOptions(car,/^seat_left_/,"leftSeat","Left seat","seat_left_0")+
+    commandOptions(car,/^seat_right_/,"rightSeat","Right seat","seat_right_0");
+  if (type==="charging") fields=commandOptions(car,/^target_/,"chargeTarget","Charge limit","target_80")+
+    commandOptions(car,/^current_/,"currentLimit","AC charging current","current_6")+
+    commandOptions(car,/^battery_heat_/,"batteryHeat","Battery heating","battery_heat_off");
+  return '<div class="controlSet"><div class="flex">'+commands.map(k=>btn("remote-"+k,remoteLabels[k],k==="unlock"?"danger":"")).join("")+
+    '</div>'+fields+(!commands.length && !fields?"<p>No supported controls reported.</p>":"")+'</div>';
+}
+let remoteBusy = false;
 async function remoteCommand(command) {
-  const car = liveCars[garage.active];
-  if (
-    !hosted ||
-    !auth ||
-    !car?.drivers ||
-    !car.target ||
-    sample ||
-    !Object.hasOwn(remoteLabels, command)
-  )
-    return;
+  const car = liveCars[garage.active], session = auth;
+  if (remoteBusy || !commandAllowed(car,command)) return;
+  const params = {};
+  let label=remoteLabels[command];
+  if (command.startsWith("current_")) label="Set AC charging current to "+label+". Check cable and charger ratings";
+  if (command==="schedule_charge") {
+    const start=$("windowStart")?.value,end=$("windowEnd")?.value;
+    if (![start,end].every(s=>/^([01]\d|2[0-3]):[0-5]\d$/.test(s)) || start===end)
+      return notify("Choose different start and end times.");
+    Object.assign(params,{start,end});
+    label+=" "+start+"–"+end+" on the car clock";
+  }
+  if (command==="schedule_off") label+=" and reset its times";
+  const word = ["lock","unlock"].includes(command)?command.toUpperCase():"SEND";
+  const valid=()=>session===auth && liveCars[garage.active]===car && commandAllowed(car,command);
+  remoteBusy=true;
   const send = async (action, nonce) => {
     const response = await api("/api/octadrive/garage", {
       method: "POST",
-      body: JSON.stringify({ action, target: car.target, door: command, nonce }),
+      body: JSON.stringify({ action, target: car.target, door: command, nonce, ...params }),
     });
     if (!response.ok) throw Error();
     return response.json();
   };
   try {
     const prepared = await send("prepare");
+    if (!valid()) return;
     if (prepared.status !== "confirm" || !prepared.nonce)
       return notify("Check your permissions and MG connection.");
     if (
       window.prompt(
-        remoteLabels[command] +
+        label +
           " on " +
           car.model +
-          (command === "read_details" ? "? This may wake the vehicle." : "? Confirm the vehicle is parked safely.")+
+          (command.startsWith("read_") ? "? This may wake the vehicle." : "? Confirm the vehicle is parked safely.")+
           (command === "close_windows" ? " Check all windows are clear of people and objects." : "")+
-          " Type SEND to confirm.",
-      ) !== "SEND"
+          " Type "+word+" to confirm within 45 seconds.",
+      ) !== word || !valid()
     )
       return;
     const result = await send("confirm", prepared.nonce);
+    if (!valid()) return;
     if (result.status === "reported") {
-      ownerDetails = {target:car.target, expires:Date.now()+300000, ...result};
+      acceptDetails(car,command,result);
       render();
       return;
     }
     await sync();
     notify(
       {
+        no_data: "MG returned no valid readings for this request.",
         submitted: "Request submitted. Check the vehicle.",
         wait: "Wait 30 seconds between requests.",
         denied: "Request expired or denied.",
@@ -535,6 +631,8 @@ async function remoteCommand(command) {
     );
   } catch {
     notify("No confirmation. Check the vehicle before retrying.");
+  } finally {
+    remoteBusy=false;
   }
 }
 function escapeText(text) {
@@ -878,7 +976,7 @@ function observeCharges(cars) {
 }
 function recordKey() {
   return hosted
-    ? "live:" + vehicleKey(liveCars, garage.active)
+    ? (sample ? "ha-demo:" : "live:") + vehicleKey(liveCars, garage.active)
     : "demo:" + garage.user + ":" + garage.active;
 }
 const routes = new Map();
@@ -907,6 +1005,7 @@ function tripAction(action, index) {
     Object.assign(r,saved,{places:[...saved.places]});
   }
   if (action === "delete") r.saved.splice(index,1);
+  if (["save", "delete", "load"].includes(action)) saveLibrary();
   render();
 }
 function trip(c) {
@@ -915,11 +1014,11 @@ function trip(c) {
     <input id="place${i}" value="${escapeText(p)}" maxlength="80" placeholder="${i===0?"Starting point":"Choose a destination"}"></label>
     ${i>0 && i<r.places.length-1 ? btn("route-remove-"+i,"Remove stop"):""}`).join("")}
     <div class="flex">${btn("route-add","Add stop","",r.places.length>=10)}${btn("route-reverse","Reverse trip")}${btn("route-round",r.round?"Round trip ✓":"Round trip",r.round?"on":"")}</div>
-   <p>Estimate charging stops using the current range, a 15% reserve and 80% charge stops. No live routing.</p>
+   <p>Estimate charging stops using the current range, a ${libraryPrefs().reserve}% reserve and ${libraryPrefs().topUp}% charge stops. No live routing.</p>
    <label>One-way miles including stops<input id="distance" type="number" min="1" max="3000" value="${r.distance}"></label>
    <label>Estimated range at 100% in miles<input id="full" type="number" min="1" max="650" value="${r.full || Math.round(c.soc && c.miles ? (100 * c.miles) / c.soc : 250)}"></label>
    ${btn("estimate", "Calculate", "primary")} ${btn("route-save","Save trip")}<div id="estimate"></div></section>
-   <section><h2>Saved trips</h2><small>Up to 20 per car in this session</small>
+   <section><h2>Saved trips</h2><small>Up to 20 per car${inAndroid && hosted && !sample && libraryReady ? " on this device" : " in this session"}</small>
    ${r.saved.map((s,i)=>row(escapeText(s.places.join(" → ")),s.distance*(s.round?2:1)+" mi",btn("route-load-"+i,"Load")+btn("route-delete-"+i,"Delete"))).join("")}</section>`;
 }
 function estimateTrip(car) {
@@ -931,68 +1030,300 @@ function estimateTrip(car) {
     out.textContent = "Check the distances and battery reading.";
     return;
   }
-  const firstLeg = Math.max(0, (departure / 100 - 0.15) * full);
-  const stops = Math.max(0, Math.ceil((distance - firstLeg) / (0.65 * full)));
-  const arrival = stops
-    ? 80 - (100 * (distance - firstLeg - (stops - 1) * 0.65 * full)) / full
-    : departure - (distance / full) * 100;
-  out.innerHTML =
-    row(
-      "Suggested charging stops",
-      "First charge within " + Math.floor(firstLeg) + " mi",
-      String(stops),
-    ) + row("Estimated arrival", "Assumes constant efficiency", Math.round(arrival) + "%");
+  const {reserve,topUp,plug,provider,cable}=libraryPrefs();
+  const firstLeg=Math.max(0,(departure-reserve)*full/100);
+  const leg=(topUp-reserve)*full/100;
+  const stops=Math.max(0,Math.ceil((distance-firstLeg)/leg-1e-9));
+  const arrival=stops ? topUp-100*(distance-firstLeg-(stops-1)*leg)/full : departure-100*distance/full;
+  out.innerHTML=row("Suggested charging stops","Estimated mileage along your route",String(stops))+
+    (stops?"<p>"+escapeText(plugTypes[plug]+" · "+(provider||"Any provider")+(cable?" · Carry your cable":" · Tethered charger required"))+"</p>":"")+
+    Array.from({length:Math.min(20,stops)},(_,i)=>row("Stop "+(i+1),"Charge to "+topUp+"%",
+      distanceText(firstLeg+i*leg,1))).join("")+
+    (stops>20?"<p>Showing the first 20 stops.</p>":"")+
+    row("Estimated arrival","Assumes constant efficiency",Math.round(arrival)+"%");
 }
-const recordTypes = ["Charge", "Service", "Expense", "Reminder", "Saved place"];
-function records() {
-  const list = notes.get(recordKey()) || [];
-  const total = list.reduce((sum, r) => sum + r.amount, 0);
-  return `<section><h2>Ownership</h2>
- <p>Local session only. Export an encrypted copy before closing or refreshing this page.</p>
- ${select("kind", recordTypes, 0, "Type")}
- <input id="title" maxlength="100" aria-label="Description" placeholder="Description or location">
- <input id="date" type="date" aria-label="Date" value="${new Date().toISOString().slice(0, 10)}">
- <input id="amount" type="number" min="0" max="100000" step=".01" placeholder="Cost in £" aria-label="Cost">
- <input id="power" type="number" min="0" max="1000" step=".1" placeholder="Energy in kWh" aria-label="Energy">
- ${btn("addrecord", "Add entry", "primary")}</section>
- <section><h2>Records · ${money(total)}</h2>
- ${list.map((r, i) => row(escapeText(r.title), r.date + " · " + recordTypes[r.kind] + " · " + money(r.amount) + (r.power ? " · " + r.power + " kWh" : ""), btn("remove-" + i, "Delete", "quiet"))).join("") || "<p>No records yet</p>"}
- </section><section><h2>Encrypted backup</h2><p>Keep the passphrase separately. Import replaces the entries for this profile.</p>
- <input id="pass" type="password" placeholder="Backup passphrase · 12+ characters" autocomplete="off">
- <div class="bar">${btn("backup", "Create backup")}${btn("restore", "Restore")}</div>
- <textarea id="backupText" aria-label="Encrypted backup" placeholder="Copy or paste the encrypted text here"></textarea></section>`;
+// Kinds are stored as numbers in exported records. Keep their order stable.
+const recordTypes = [
+  "Charge", "Service", "Expense", "Reminder", "Saved place", "Charging refund",
+  "Mileage", "Insurance", "MOT", "Road tax (VED)", "Lease mileage",
+];
+const recordIntervals = [0, 1, 3, 6, 12, 24];
+const recordFieldsAllowed = new Set(["title","date","kind","amount","power","receipt","due","repeat","miles"]);
+
+function recordToday() {
+  const now = new Date();
+  return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+}
+function validRecordDate(date) {
+  if (typeof date !== "string" || !/^[1-9]\d{3}-\d\d-\d\d$/.test(date)) return false;
+  const stamp = Date.parse(date + "T00:00:00Z");
+  return Number.isFinite(stamp) && new Date(stamp).toISOString().slice(0, 10) === date;
 }
 function validEntry(r) {
-  return (
-    r &&
-    typeof r.title === "string" &&
-    r.title.length > 0 &&
-    r.title.length <= 100 &&
-    typeof r.date === "string" &&
-    /^\d{4}-\d{2}-\d{2}$/.test(r.date) &&
-    Number.isInteger(r.kind) &&
-    !!recordTypes[r.kind] &&
-    Number.isFinite(r.amount) &&
-    r.amount >= 0 &&
-    r.amount <= 100000 &&
-    Number.isFinite(r.power) &&
-    r.power >= 0 &&
-    r.power <= 1000
-  );
+  return !!r && typeof r === "object" && Object.keys(r).every(k => recordFieldsAllowed.has(k)) &&
+    typeof r.title === "string" && !!r.title.trim() && r.title.length <= 100 &&
+    validRecordDate(r.date) && Number.isInteger(r.kind) && !!recordTypes[r.kind] &&
+    Number.isFinite(r.amount) && r.amount >= 0 && r.amount <= 100000 &&
+    Number.isFinite(r.power) && r.power >= 0 && r.power <= 1000 &&
+    ([6,10].includes(r.kind)
+      ? Number.isFinite(r.miles) && r.miles > 0 && r.miles <= 1000000
+      : r.miles === undefined) &&
+    (r.receipt === undefined || (typeof r.receipt === "string" && r.receipt.length <= 100)) &&
+    (r.due === undefined || r.due === "" || validRecordDate(r.due)) &&
+    (r.repeat === undefined || recordIntervals.includes(r.repeat)) && (!r.repeat || !!r.due);
+}
+function shiftRecordMonth(date, months) {
+  const d = new Date(date + "T00:00:00Z");
+  const monthStart = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + months, 1));
+  const end = new Date(Date.UTC(monthStart.getUTCFullYear(), monthStart.getUTCMonth()+1, 0));
+  monthStart.setUTCDate(Math.min(d.getUTCDate(), end.getUTCDate()));
+  return monthStart.toISOString().slice(0, 10);
+}
+function recordDue(r) {
+  return r.due ?? (r.kind === 3 ? r.date : "");
+}
+function recordForm(r = {kind:0, date:recordToday()}, index = -1) {
+  const editing = index >= 0;
+  return `<div class="bar"><h2>${editing ? "Edit entry" : "New entry"}</h2>
+    ${editing ? btn("record-cancel","Cancel") : ""}</div>
+    <input id="recordIndex" type="hidden" value="${index}">
+    <label>Type ${select("kind", recordTypes, r.kind, "Type")}</label>
+    <label>Description or location<input id="title" maxlength="100" value="${escapeText(r.title || "")}"></label>
+    <label>Date<input id="date" type="date" value="${r.date}"></label>
+    <label id="recordMoney">Amount (£)<input id="amount" type="number" min="0" max="100000" step=".01" value="${r.amount || ""}"></label>
+    <label id="recordPower" ${r.kind !== 0 ? "hidden" : ""}>Energy (kWh)<input id="power" type="number" min="0" max="1000" step=".01" value="${r.power || ""}"></label>
+    <label id="recordDistance" ${[6,10].includes(r.kind) ? "" : "hidden"}><span id="milesLabel">${r.kind === 10 ? "Annual lease allowance" : "Distance"} (mi)</span>
+      <input id="miles" type="number" min=".1" max="1000000" step=".1" value="${r.miles || ""}"></label>
+    <details ${r.receipt || recordDue(r) ? "open" : ""}>
+      <summary>Receipt reference & due date</summary>
+      <label>Receipt reference<input id="receipt" maxlength="100" value="${escapeText(r.receipt || "")}"></label>
+      <label>Next due<input id="due" type="date" value="${recordDue(r)}"></label>
+      ${select("repeat", ["Once", "Monthly", "Every 3 months", "Every 6 months", "Yearly", "Every 2 years"], recordIntervals.indexOf(r.repeat || 0), "Repeat")}
+      <p>Due dates appear in this folder. Set a reminder’s date above or choose a separate due date.</p>
+    </details>
+    <div class="bar">${btn("addrecord", editing ? "Save changes" : "Add entry", "primary")}</div>`;
+}
+function recordFields() {
+  const kind = Number($("kind").value);
+  $("recordPower").hidden = kind !== 0;
+  $("recordDistance").hidden = ![6,10].includes(kind);
+  $("milesLabel").textContent = kind === 10 ? "Annual lease allowance (mi)" : "Distance (mi)";
+  $("recordMoney").hidden = [3,4,10].includes(kind);
+}
+
+function recordRow(r, i) {
+  const detail = [r.date, recordTypes[r.kind]];
+  if (r.amount) detail.push((r.kind === 5 ? "−" : "") + money(r.amount));
+  if (r.power) detail.push(`${r.power} kWh`);
+  if (r.miles) detail.push(`${r.miles} mi${r.kind === 10 ? "/year" : ""}`);
+  if (r.receipt) detail.push("Receipt " + r.receipt);
+  if (recordDue(r)) detail.push("Due " + recordDue(r));
+  const place = r.kind === 4 ? btn("record-start-"+i, "From here") + btn("record-stop-"+i, "Via") + btn("record-end-"+i, "To here") : "";
+  return row(escapeText(r.title), escapeText(detail.join(" · ")),
+    `<div class="flex">${place}${btn("record-edit-"+i,"Edit")}${btn("remove-"+i,"Delete","danger")}</div>`);
+}
+function recordFilter() {
+  const filtered = filteredRecords();
+  $("recordEntries").innerHTML = filtered.map(([r,i]) => recordRow(r,i)).join("") || "<p>No matching records.</p>";
+  $("recordCSV").hidden = true;
+  $("recordCSV").value = "";
+}
+function filteredRecords(reset = false) {
+  const kind = reset ? -1 : Number($("recordKind").value) - 1;
+  const month = reset ? "" : $("recordMonth").value;
+  const search = reset ? "" : $("recordSearch").value.trim().toLowerCase();
+  return (notes.get(recordKey()) || []).map((r,i) => [r,i])
+    .filter(([r]) => (kind < 0 || r.kind === kind) && r.date.startsWith(month) &&
+      [r.title, r.receipt, r.date, recordTypes[r.kind]].join(" ").toLowerCase().includes(search))
+    .sort(([a],[b]) => b.date.localeCompare(a.date));
+}
+function records() {
+  const list = notes.get(recordKey()) || [];
+  const today = recordToday();
+  const due = list.map((r,i) => [r,i]).filter(([r]) => recordDue(r))
+    .sort(([a],[b]) => recordDue(a).localeCompare(recordDue(b)));
+  return `<div class="bar"><h1>Ownership folder</h1>${btn("tab-Costs","Cost of ownership ›")}</div>
+    <p>${hosted && inAndroid && !sample && libraryReady ? "Saved on this device. Make an encrypted backup before signing out." : "Local session only. Back up your entries before closing or refreshing."}</p>
+    ${due.length ? `<section><h2>Due dates</h2>${due.map(([r,i]) =>
+      row(escapeText(r.title), (recordDue(r) < today ? "Overdue · " : "") + recordDue(r) + (r.repeat === 1 ? " · Monthly" : r.repeat ? ` · Every ${r.repeat} months` : ""),
+        btn("record-done-"+i, r.repeat ? "Next date" : "Done"))).join("")}</section>` : ""}
+    <section id="recordForm">${recordForm()}</section>
+    <section><h2>Records · ${list.length}</h2>
+      ${select("recordKind", ["All entries",...recordTypes], 0, "Filter by type")}
+      <input id="recordSearch" type="search" placeholder="Search records or receipt references" aria-label="Search records">
+      <label>Month (optional)<input id="recordMonth" type="month"></label>
+      <div class="bar">${btn("record-reset","Clear filters")}${btn("record-export","Export CSV")}</div>
+      <textarea readonly hidden id="recordCSV" aria-label="CSV for the filtered records"></textarea>
+      <div id="recordEntries">${filteredRecords(true).map(([r,i]) => recordRow(r,i)).join("") || "<p>No records yet.</p>"}</div>
+    </section>
+    <section><h2>Encrypted backup</h2><p>This includes all entries for this vehicle. Keep your passphrase separately. Import replaces the current entries.</p>
+      <input id="pass" type="password" placeholder="Backup passphrase · 12+ characters" autocomplete="off">
+      <div class="bar">${btn("backup", "Create backup")}${btn("restore", "Restore")}</div>
+      <textarea id="backupText" aria-label="Encrypted backup" placeholder="Copy or paste the encrypted text here"></textarea></section>`;
 }
 function addRecord() {
-  const entry = {
-    title: $("title").value.trim(),
-    date: $("date").value,
-    kind: Number($("kind").value),
-    amount: Number($("amount").value),
-    power: Number($("power").value),
-  };
-  if (!validEntry(entry)) return notify("Check the description, date and amounts.");
   const list = notes.get(recordKey()) || [];
-  if (list.length >= 300) return notify("Maximum of 300 records per vehicle.");
-  notes.set(recordKey(), [entry, ...list]);
+  const index = Number($("recordIndex").value);
+  const kind = Number($("kind").value);
+  const checked = [3,4,10].includes(kind) ? [] : ["amount"];
+  if (kind === 0) checked.push("power");
+  if ([6,10].includes(kind)) checked.push("miles");
+  for (const id of checked) {
+    if ($(id).validity?.valid === false) return $(id).reportValidity();
+  }
+  const entry = {
+    title: $("title").value.trim(), date: $("date").value, kind,
+    amount: [3,4,10].includes(kind) ? 0 : Number($("amount").value),
+    power: kind === 0 ? Number($("power").value) : 0,
+    receipt: $("receipt").value.trim(), repeat: recordIntervals[Number($("repeat").value)],
+    due: $("due").value || (kind === 3 ? $("date").value : ""),
+  };
+  if ([6,10].includes(kind)) {
+    entry.miles = Number($("miles").value);
+    if (!entry.miles) return notify("Enter a distance in miles.");
+  }
+  if (entry.kind === 5 && !entry.amount) return notify("Enter the refund amount.");
+  if (entry.repeat && !entry.due) return notify("Set a due date for this repeat interval.");
+  if (!validEntry(entry)) return notify("Check the description, date and amounts.");
+  if (index === -1) {
+    if (list.length >= 300) return notify("Maximum of 300 records per vehicle.");
+    notes.set(recordKey(), [entry, ...list]);
+  } else {
+    if (!list[index]) return notify("Choose the entry again.");
+    list[index] = entry;
+  }
+  saveLibrary();
   render();
+}
+
+// CSV is intended for spreadsheet import. Keep each text cell on one line
+// and neutralise formulas even after leading whitespace or invisible marks.
+function recordCSV(entries) {
+  const quote = value => {
+    let s = String(value).replace(/[\u0000-\u001f\u007f]/g, " ");
+    if (typeof value === "string" && /^[\s\u200b-\u200f\u202a-\u202e\u2060-\u206f]*[=+\-@＝＋－＠]/u.test(s)) s = "'" + s;
+    return '"' + s.replaceAll('"','""') + '"';
+  };
+  const rows = [["Date","Type","Description","Cost GBP","Refund GBP","kWh","Miles","Annual lease miles","Receipt reference","Due","Repeat months"]];
+  for (const r of entries) {
+    rows.push([r.date, recordTypes[r.kind], r.title, r.kind === 5 ? "" : r.amount.toFixed(2),
+      r.kind === 5 ? r.amount.toFixed(2) : "", r.kind === 0 ? r.power : "",
+      r.kind === 6 ? r.miles : "", r.kind === 10 ? r.miles : "", r.receipt || "", recordDue(r), r.repeat || ""]);
+  }
+  return rows.map(row => row.map(quote).join(",")).join("\r\n");
+}
+
+function ownershipTotals(entries) {
+  const costs = recordTypes.map(() => 0);
+  let energy = 0, miles = 0, charges = 0;
+  for (const r of entries) {
+    costs[r.kind] += Math.round(r.amount * 100);
+    if (r.kind === 0) { energy += r.power; charges++; }
+    if (r.kind === 6) miles += r.miles || 0;
+  }
+  const net = costs.reduce((sum,n,i) => sum + (i === 5 ? -n : n), 0);
+  return {net, costs, charges, energy, miles, charging: costs[0] - costs[5]};
+}
+function costsScreen() {
+  const list = notes.get(recordKey()) || [];
+  const today = recordToday(), month = today.slice(0, 7);
+  const start = shiftRecordMonth(month + "-01", -11);
+  const recent = list.filter(r => r.date >= start && r.date <= today);
+  const year = ownershipTotals(recent);
+  const current = ownershipTotals(recent.filter(r => r.date.startsWith(month)));
+  const budget = Math.round((libraryPrefs().budget || 0) * 100);
+  const balance = budget - current.charging;
+  const lease = list.filter(r => r.kind === 10 && r.date <= today && shiftRecordMonth(r.date, 12) > today)
+    .sort((a,b) => b.date.localeCompare(a.date))[0];
+  const used = lease && ownershipTotals(list.filter(r => r.date >= lease.date && r.date <= today)).miles;
+  const history = Array.from({length:12}, (_,i) => {
+    const period = shiftRecordMonth(month + "-01", -i).slice(0, 7);
+    const items = recent.filter(r => r.date.startsWith(period) && [0,5].includes(r.kind));
+    if (!items.length) return "";
+    const m = ownershipTotals(items);
+    return row(period, `${m.charges} charges · ${m.energy.toFixed(2)} kWh`, money(m.charging/100));
+  }).join("");
+  return `<div class="bar">${btn("tab-Records","‹ Ownership")}<h1>Cost of ownership</h1></div>
+    <section><h2>Last 12 months · ${money(year.net/100)}</h2>
+      <p>${start} to ${today} · Manual entries only</p>
+      ${year.costs.map((pence,i) => pence ? row(recordTypes[i],"",(i===5 ? "−" : "") + money(pence/100)) : "").join("")}
+      ${row("Mileage logged", "Distance entries", year.miles.toFixed(1)+" mi")}
+      ${year.miles ? row("Net cost per mile", "All recorded costs", money(year.net / 100 / year.miles)) : ""}
+      ${lease ? row("Lease mileage", "Since "+lease.date, used.toFixed(1)+" / "+lease.miles+" mi") : ""}
+    </section>
+    <section><h2>Charging this month</h2>
+      ${row("Charges",current.energy.toFixed(2)+" kWh", money(current.costs[0]/100))}
+      ${row("Refunds","Applied when received",money(current.costs[5]/100))}
+      ${row("Net cost","",money(current.charging/100))}
+      ${budget ? `<progress aria-label="Charging budget used" value="${Math.max(0,current.charging)}" max="${budget}"></progress>
+        <p>${money(Math.abs(balance)/100)} ${balance >= 0 ? "remaining" : "over budget"}</p>` : ""}
+      <label>Monthly charging budget (£)<input type="number" id="recordBudget" min=".01" max="100000" step=".01" value="${budget ? (budget/100).toFixed(2) : ""}"></label>
+      <div class="bar">${btn("record-budget","Save budget","primary")}${budget ? btn("record-clearbudget","Remove budget") : ""}</div>
+    </section>
+    <section><h2>Charging by month</h2>${history || "<p>Add a charge or refund to see your monthly totals.</p>"}</section>`;
+}
+
+function recordAction(key, arg, field) {
+  if (key !== "record" && key !== "remove") return false;
+  const list = notes.get(recordKey()) || [];
+  const index = Number(key === "remove" ? arg : field);
+  const entry = list[index];
+  if (key === "remove") {
+    if (entry && window.confirm("Delete this entry from the ownership folder?")) {
+      list.splice(index,1);
+      saveLibrary();
+      render();
+    }
+  } else if (arg === "edit" || arg === "cancel") {
+    $("recordForm").innerHTML = entry ? recordForm(entry,index) : recordForm();
+    recordFields();
+    $("recordForm").scrollIntoView({block:"center"});
+    $("title").focus();
+  } else if (arg === "reset") {
+    $("recordKind").value = "0";
+    $("recordSearch").value = $("recordMonth").value = "";
+    recordFilter();
+  } else if (arg === "export") {
+    const entries = filteredRecords().map(([r]) => r);
+    if (!entries.length) notify("No matching entries to export.");
+    else {
+      const csv = $("recordCSV");
+      csv.value = recordCSV(entries);
+      csv.hidden = false;
+      csv.focus();
+      csv.select();
+      notify("Copy the selected CSV. It contains unencrypted records.");
+    }
+  } else if (arg === "budget" || arg === "clearbudget") {
+    const budget = arg === "budget" ? Number($("recordBudget").value) : 0;
+    if (arg === "budget" && (!(budget >= .01 && budget <= 100000) || !$("recordBudget").validity.valid)) {
+      notify("Enter a positive budget with at most two decimal places.");
+    } else {
+      libraryPrefs().budget = budget;
+      saveLibrary();
+      render();
+    }
+  } else if (arg === "done" && entry && recordDue(entry)) {
+    const due = entry.repeat ? shiftRecordMonth(recordDue(entry),entry.repeat) : "";
+    if (due && !validRecordDate(due)) notify("Edit this due date first.");
+    else if (window.confirm(due ? `Move the due date to ${due}?` : "Mark this reminder as done?")) {
+      entry.due = due;
+      saveLibrary();
+      render();
+    }
+  } else if (["start","stop","end"].includes(arg) && entry?.kind === 4) {
+    const route = journey();
+    const title = entry.title.slice(0,80);
+    if (arg === "stop") {
+      if (route.places.length >= 10) { notify("Remove a stop first."); return true; }
+      route.places.splice(-1,0,title);
+    } else route.places[arg === "start" ? 0 : route.places.length-1] = title;
+    saveLibrary();
+    tab = "Trips";
+    window.scrollTo(0,0);
+    render();
+  }
+  return true;
 }
 async function backup(restore) {
   const key = recordKey(),
@@ -1029,6 +1360,7 @@ async function backup(restore) {
       if (!Array.isArray(list) || list.length > 300 || !list.every(validEntry)) throw Error();
       if (field.isConnected && window.confirm("Replace records for this vehicle?")) {
         notes.set(key, list);
+        saveLibrary();
         render();
       }
     } else {
@@ -1048,6 +1380,402 @@ async function backup(restore) {
   } catch {
     notify("Check the backup, passphrase and secure browser support.");
   }
+}
+
+// Only user-entered records and preferences belong in the Android vault.
+// MG reports, GPS coordinates and permission handles stay in memory.
+const library = new Map();
+let libraryReady = false;
+const defaults = {
+  theme: 0, units: 0, pressure: 0, paint: 0, tint: "#4579c6",
+  plug: 0, cable: true, provider: "", reserve: 15, topUp: 80, budget: 0,
+  capacity: 0, rate: 26, cheap: 7, from: "00:30", to: "05:30",
+  power: 7, target: 80, low: 20, maps: true, layout: 0, snow: true,
+};
+function libraryPrefs() {
+  const key = recordKey();
+  if (!library.has(key)) library.set(key, {...defaults});
+  return library.get(key);
+}
+function clearLibrary() {
+  library.clear();
+  libraryReady = false;
+  if (detailTimer) clearTimeout(detailTimer);
+  ownerDetails = null;
+}
+function cleanPrefs(raw) {
+  const p = {...defaults};
+  for (const [key, value] of Object.entries(p)) {
+    if (typeof raw?.[key] === typeof value) p[key] = raw[key];
+  }
+  if (!/^#[a-f0-9]{6}$/i.test(p.tint)) p.tint = defaults.tint;
+  for (const key of ["from","to"]) if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(p[key])) p[key]=defaults[key];
+  for (const [key, min, max] of [
+    ["theme",0,2],["units",0,1],["pressure",0,2],["paint",0,6],["layout",0,1],["plug",0,3],
+    ["power",0.5,500],["capacity",0,250],["rate",0,500],["cheap",0,500],["budget",0,100000],
+    ["reserve",5,40],["topUp",50,100],["target",40,100],["low",0,60],
+  ]) if (!(p[key]>=min && p[key]<=max)) p[key]=defaults[key];
+  return p;
+}
+async function restoreLibrary() {
+  clearLibrary();
+  const session = auth;
+  try {
+    const result = await nativeCall("loadRecords");
+    if (session !== auth) return;
+    const entries = result.data ? JSON.parse(result.data) : [];
+    if (!Array.isArray(entries)) throw Error();
+    for (const {key, prefs, saved, records} of entries) {
+      if (typeof key !== "string" || !key.startsWith("live:")) continue;
+      library.set(key, cleanPrefs(prefs));
+      if (Array.isArray(records)) notes.set(key, records.filter(validEntry).slice(0,300));
+      if (Array.isArray(saved)) routes.set(key, {
+        places:["",""], distance:190, round:false,
+        saved:saved.filter(r=>Array.isArray(r?.places) && r.places.length>=2 &&
+          r.places.length<=10 && r.places.every(s=>typeof s==="string" && s.length<=80)
+          && r.distance>=1 && r.distance<=3000).slice(0,20)
+      });
+    }
+    libraryReady = true;
+  } catch {
+    notify("Saved records could not be loaded. Changes will stay in this session.");
+  }
+}
+async function saveLibrary() {
+  if (!hosted || !inAndroid || !auth || sample || !libraryReady) return;
+  const session = auth;
+  const entries = [];
+  for (const key of new Set([...library.keys(),...notes.keys(),...routes.keys()])) {
+    if (key.startsWith("live:")) entries.push({
+      key, prefs:library.get(key), records:notes.get(key), saved:routes.get(key)?.saved,
+    });
+  }
+  try {
+    const result = await nativeCall("saveRecords", JSON.stringify(entries));
+    if (!result.saved) throw Error();
+  } catch {
+    if (auth === session) notify("Could not save on this phone. Export your records before closing.");
+  }
+}
+function distanceText(miles, digits=0) {
+  if (!Number.isFinite(miles)) return "—";
+  const metric = libraryPrefs().units === 1;
+  return (miles*(metric?1.609344:1)).toFixed(digits)+(metric?" km":" mi");
+}
+function pressureText(bar) {
+  const i = libraryPrefs().pressure;
+  return [(bar).toFixed(2)+" bar",Math.round(bar*14.5038)+" psi",Math.round(bar*100)+" kPa"][i];
+}
+const readingLabels = {
+  battery:"Battery", range:"Range", cabin:"Cabin", outside:"Outside", locked:"Central locking",
+  odometer:"Odometer", journeyKm:"Current journey", charging:"Charging", voltage:"12 V battery",
+  pluggedIn:"Plug connected", packPower:"Pack power (− into battery)", packVoltage:"Pack voltage",
+  packCurrent:"Pack current", batteryHeating:"Battery heating", chargeMinutes:"Time remaining",
+  cableLocked:"Cable locked", todayKm:"Today", sinceChargeKm:"Since last charge",
+  currentLimit:"AC current limit", chargeTarget:"Charge target", chargeMode:"Schedule",
+  chargeStart:"Scheduled start", chargeEnd:"Scheduled finish", climateMode:"Climate",
+  driverDoor:"Driver door", passengerDoor:"Passenger door", rearLeftDoor:"Rear left door",
+  rearRightDoor:"Rear right door", boot:"Boot", bonnet:"Bonnet", sunroof:"Sunroof",
+  driverWindow:"Driver window", passengerWindow:"Passenger window", rearLeftWindow:"Rear left window",
+  rearRightWindow:"Rear right window", wheelHeat:"Steering wheel heat", rearHeat:"Rear window heat",
+  tyreFrontLeft:"Front left tyre", tyreFrontRight:"Front right tyre", tyreRearLeft:"Rear left tyre",
+  tyreRearRight:"Rear right tyre", seatFrontLeft:"Front left seat heat", seatFrontRight:"Front right seat heat",
+  seatRearLeft:"Rear left seat heat", seatRearRight:"Rear right seat heat",
+  sideLights:"Side lights", mainBeam:"Main beam", dippedBeam:"Dipped beam",
+};
+function readingValue(key, v) {
+  if (v == null) return "Not reported";
+  if (/^tyre/.test(key) && Number.isFinite(v)) return pressureText(v);
+  if (key==="range") return distanceText(v);
+  if (key==="odometer" || key.endsWith("Km")) return distanceText(v/1.609344,1);
+  if (key==="locked") return v?"Locked":"Unlocked";
+  if (/Door$|Window$|^(boot|bonnet|sunroof)$/.test(key)) return v?"Open":"Closed";
+  if (typeof v==="boolean") return /Heat$|^seat|Beam$|Lights$/.test(key) ? (v?"On":"Off") : (v?"Yes":"No");
+  const units={battery:"%",chargeTarget:"%",cabin:" °C",outside:" °C",voltage:" V",
+    packPower:" kW",packVoltage:" V",packCurrent:" A",chargeMinutes:" min"};
+  return escapeText(v)+(units[key]||"");
+}
+function reportAge(car) {
+  const latest = Math.max(0,...Object.values(readingsFor(car)).filter(r=>!r.retrieved)
+    .map(r=>Date.parse(r.updated)).filter(Number.isFinite));
+  if (!latest) return car?.connection==="disconnected" ? "Reconnect MG iSMART" : "No dated readings";
+  const minutes = Math.max(0,Math.floor((Date.now()-latest)/60000));
+  return (minutes>30?"Stale · ":"Updated · ")+(minutes<1?"just now":minutes<60?minutes+" min ago":
+    new Date(latest).toLocaleString("en-GB",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}));
+}
+function readingsFor(car) {
+  const combined = {...car?.readings};
+  for (const [key,item] of Object.entries(detailsFor(car)?.readings || {})) {
+    if (!combined[key] || !(Date.parse(combined[key].updated)>Date.parse(item.updated))) combined[key]=item;
+  }
+  return combined;
+}
+let detailTimer;
+function acceptDetails(car, command, result) {
+  const previous = detailsFor(car);
+  const expires = Date.now()+300000;
+  const parts = {...previous?.parts, [command]:{...result,expires}};
+  ownerDetails = {target:car.target,parts};
+  expireDetails();
+}
+function expireDetails() {
+  clearTimeout(detailTimer);
+  if (!ownerDetails) return;
+  for (const [key,part] of Object.entries(ownerDetails.parts)) if (part.expires<=Date.now()) delete ownerDetails.parts[key];
+  const times = Object.values(ownerDetails.parts).map(x=>x.expires);
+  if (!times.length) {ownerDetails=null;return;}
+  detailTimer = setTimeout(()=>{
+    expireDetails();
+    if (auth && ["Home","Vehicle","Location","Charging","Summary","Equipment","Controls","Climate","Doors"].includes(tab)) render();
+  },Math.max(1,Math.min(...times)-Date.now()));
+}
+function privateRead(car, command="read_details") {
+  if (car?.commands?.includes(command) && !car.paused)
+    return btn("remote-"+command,remoteLabels[command],"primary");
+  return "";
+}
+const quickGroups = {
+  climate:["start_ac","stop_ac","ventilate","defrost","rear_on","rear_off","wheel_on","wheel_off"],
+  charging:["start_charge","stop_charge"],
+  access:["lock","unlock","close_windows","flash_lights"],
+};
+function commandOptions(car, pattern, id, label, initial) {
+  const options=(car.commands || []).filter(k=>pattern.test(k) && Object.hasOwn(remoteLabels,k));
+  if (!options.length) return "";
+  return '<label>'+label+'<select id="'+id+'">'+options.map(k=>
+    '<option value="'+k+'" '+(k===initial?"selected":"")+'>'+remoteLabels[k]+'</option>').join("")+
+    '</select></label>'+btn("review-"+id,"Review action","primary");
+}
+function allControls(c) {
+  const car=liveCars[garage.active];
+  return '<div class="bar">'+btn("tab-Account","‹ Account")+'<h1>More car controls</h1></div>'+
+    '<h2>'+escapeText(hosted?car.model:c.name)+'</h2>'+
+    (hosted ? '<p>'+escapeText(car.controlReason || "Only commands offered by your Home Assistant session are shown. Check the parked car before sending.")+'</p>'+
+      '<section><h2>Windows, locks & locating</h2>'+liveControls("access")+linkTo("Access","Who has access","Key")+'</section>'+
+      '<section><h2>Climate & comfort</h2>'+liveControls("climate")+'</section>'+
+      '<section><h2>Charging & battery</h2>'+liveControls("charging")+linkTo("Schedule","Charging schedule","Activity")+'</section>'
+      : '<section>'+btn("door",c.locked?"Unlock car":"Lock car")+linkTo("Controls","Climate & comfort","Fan")+
+        linkTo("Charging","Charging & battery","Charging")+linkTo("Test","Simulated equipment")+'</section>')+
+    '<section>'+linkTo("Key","Bluetooth key information","Key")+linkTo("Summary","Vehicle readings","Activity")+'</section>';
+}
+function appearance(c) {
+  const p=libraryPrefs();
+  return '<div class="bar">'+btn("tab-Account","‹ Account")+'<h1>App appearance</h1></div>'+
+    '<section>'+row("Theme","",select("apptheme",["Dark","Light","System"],p.theme,"Theme"))+
+    row("Distance","Dashboard and reports",select("appunits",["Miles","Kilometres"],p.units,"Distance"))+
+    row("Tyre pressure","",select("apppressure",["bar","psi","kPa"],p.pressure,"Tyre pressure"))+
+    row("Steering wheel","Door labels and driver position",select("applayout",["Right","Left"],p.layout,"Steering wheel"))+
+    row("December snow","Seasonal Home decoration",btn("pref-snow",p.snow?"On":"Off",p.snow?"on":""))+
+    linkTo("Gallery","Car appearance")+'</section><section><h2>Readings & alerts</h2>'+
+    '<label>Low battery warning on Home (%)<input type="number" id="warning" min="0" max="60" value="'+p.low+'"></label>'+
+    btn("saveWarning","Save threshold")+
+    row("Show map links","Only shares a position after confirmation",btn("pref-maps",p.maps?"On":"Off"))+'</section>'+
+    '<section><h2>Privacy</h2><p>Location stays in memory for up to five minutes. Refresh reads your Home Assistant garage. Reading detailed status can wake the car.</p>'+
+    '<p>'+(inAndroid && hosted && !sample?"This phone saves records, preferences and saved trips in encrypted storage. Signing out clears them.":"Records stay in this session. Back them up before leaving.")+'</p></section>';
+}
+function reminderScreen() {
+  return btn("tab-Account","‹ Account")+'<section><h2>Phone reminders</h2><p>Choose the days and time on this phone. Android may delay delivery. Reminders do not send commands.</p><div id="reminderPanel">Loading…</div></section>';
+}
+async function editReminder(kind,off) {
+  const panel=$("reminderPanel"), session=auth;
+  if (!panel || !inAndroid || !hosted || !auth || sample || !liveModel()) return;
+  const vehicle=liveModel().key;
+  const data={vehicle};
+  if (kind) {
+    data.kind=kind;
+    data.time=off?null:$("time"+kind).value;
+    if (!off) {
+      data.days=0;
+      for (let i=0;i<7;i++) if ($("day"+kind+i).checked) data.days|=1<<i;
+      if (!data.days || !data.time) return notify("Choose at least one day and a time.");
+    }
+  }
+  try {
+    const state=await nativeCall(kind?"setReminder":"reminders",JSON.stringify(data));
+    if (session!==auth || panel!==$("reminderPanel") || vehicle!==liveModel()?.key) return;
+    panel.innerHTML=["charging","departure"].map(k=>
+      '<label>'+(k==="charging"?"Charging":"Departure")+' · '+(state[k] || "Off")+
+      '<input id="time'+k+'" type="time" value="'+(state[k] || (k==="charging"?"21:00":"07:45"))+'"></label>'+
+      '<div class="weekdays">'+["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map((day,i)=>
+        '<label><input id="day'+k+i+'" type="checkbox" '+(((state[k+"Days"]??127)&(1<<i))?"checked":"")+'><span>'+day+'</span></label>').join("")+'</div>'+
+      '<div class="bar">'+btn("reminder-"+k,"Save","primary")+btn("reminder-"+k+"-off","Disable","",!state[k])+'</div>').join("")+
+      (state.allowed?"":"<p>Allow notifications in Android to receive reminders.</p>");
+    if (kind) notify(state.saved?"Reminder updated.":"Check notification permission in Android.");
+  } catch {panel.textContent="Unable to load reminders. Check Android permissions.";}
+}
+function companionAction(key,arg,field,c) {
+  if (key==="reminder") editReminder(arg,field==="off");
+  else if (key==="review") {
+    const value=$(arg)?.value;
+    if (value) remoteCommand(value);
+  } else if (key==="openMap") {
+    const fix=detailsFor(liveCars[garage.active])?.location;
+    if (!fix || !libraryPrefs().maps || !inAndroid) return true;
+    nativeCall("openMap",JSON.stringify({latitude:fix.latitude,longitude:fix.longitude}))
+      .then(r=>{if(!r.opened && r.reason!=="cancelled")notify("No map app is available.");})
+      .catch(()=>notify("Cannot open a map on this device."));
+  } else if (key==="pref" && ["snow","maps","cable"].includes(arg)) {
+    const p=libraryPrefs();
+    p[arg]=!p[arg];
+    saveLibrary();
+    render();
+  } else if (key==="saveWarning") {
+    if (!$("warning").value || !$("warning").checkValidity()) return notify("Choose a percentage from 0 to 60.") || true;
+    libraryPrefs().low=Number($("warning").value);
+    saveLibrary();
+    notify("Battery warning saved.");
+  } else return false;
+  return true;
+}
+
+// Charging comes from two different sources. Do not count a manual bill and
+// an observed battery change as two metered charges.
+let monthOffset = 0;
+function monthData(c) {
+  const start = shiftRecordMonth(recordToday().slice(0,7)+"-01",monthOffset);
+  const date = new Date(start+"T12:00:00");
+  const next = new Date(date.getFullYear(),date.getMonth()+1,1);
+  const begin = new Date(date.getFullYear(),date.getMonth(),1);
+  const items = (notes.get(recordKey()) || []).filter(r=>r.date.startsWith(start.slice(0,7)));
+  const history = serverHistory();
+  const observations = (history || []).filter(r=>r.time*1000>=begin && r.time*1000<next);
+  const km = observations.filter(r=>r.kind==="distance").reduce((sum,r)=>sum+r.km,0);
+  const charges = observations.filter(r=>r.kind==="charge");
+  return {date,items,observations,charges,km,totals:ownershipTotals(items),history};
+}
+function monthHeader(m) {
+  return '<div class="bar month">'+btn("month-prev","‹","",monthOffset<=-11)+
+    '<h2>'+m.date.toLocaleDateString("en-GB",{month:"long",year:"numeric"})+'</h2>'+
+    btn("month-next","›","",monthOffset>=0)+'</div>';
+}
+function monthlySummary(c) {
+  const m=monthData(c), t=m.totals, p=libraryPrefs();
+  const spending=t.charging/100;
+  const progress=p.budget>0 ? '<progress max="'+p.budget+'" value="'+Math.max(0,spending)+'"></progress>'+
+    row("Monthly budget",money(p.budget),money(Math.abs(p.budget-spending))+(spending>p.budget?" over":" left")) : "";
+  return monthHeader(m)+'<section>'+row("Charges logged",t.energy.toFixed(1)+" kWh · after refunds",money(spending))+
+    progress+(m.history?row("Stops observed",hosted?"Home Assistant":"Sample",m.charges.length):"")+
+    row("Manual entries","Charging ledger",t.charges)+linkTo("Statistics","Charging insights","Charging")+'</section>';
+}
+function historyStatus() {
+  if (!hosted) return "Example charging and journey records. Nothing here comes from your car.";
+  if (sample) return "Connect an MG profile to see Home Assistant history.";
+  const car=liveCars[garage.active];
+  if (car?.owner===false) return "Background records are private to the vehicle’s owner.";
+  if (car?.historyEnabled===false) return "Recording is off. In Home Assistant, open the direct profile’s Configure page and enable background history.";
+  if (car?.historyStatus==="offline") return "Recording is enabled, but MG is currently unavailable.";
+  if (car?.historyStatus==="no_data") return "Recording is enabled. MG has not supplied a dated reading yet.";
+  if (car?.historyStatus==="paused") return "Recording is paused. Resume controls to continue.";
+  if (car?.historyStatus==="disconnected") return "Recording is enabled. Reconnect MG from Manage profiles to resume.";
+  if (!serverHistory()) return "Home Assistant did not supply history. Check the integration version and background history setting for this profile.";
+  return "Recording is enabled. Home Assistant checks for newer MG reports every ten minutes.";
+}
+function statistics(c) {
+  const m=monthData(c),p=libraryPrefs(), t=m.totals;
+  const sessions=m.charges.filter(r=>Number.isFinite(r.from) && Number.isFinite(r.to) && r.to>r.from);
+  const added=sessions.reduce((n,s)=>n+s.to-s.from,0);
+  const observed=m.observations.map(r=>{
+    const when=new Date(r.time*1000).toLocaleString("en-GB");
+    return r.kind==="distance"?row("Distance driven",when,distanceText(r.km/1.609344,1)):
+      row("Charging stopped",when,(r.from??"—")+"% → "+(r.to??"—")+"%");
+  }).join("");
+  const bars=m.charges.slice(0,20).reverse().map(s=>{
+    const known=Number.isFinite(s.to) && Number.isFinite(s.from);
+    return '<div><i style="height:'+ (known?Math.max(2,s.to-s.from):0)+'%"></i></div>';
+  }).join("");
+  return btn("tab-Charging","‹ Charging")+'<h1>Charging & journeys</h1>'+monthHeader(m)+
+    '<div class="split"><div><section><h2>Battery added</h2>'+
+    (bars?'<div class="bars">'+bars+'</div><small>Percentage points gained per observed charge</small>':'<p>No observed charges in this month.</p>')+
+    row("Estimated battery energy",p.capacity?"Based on "+p.capacity+" kWh usable":"Set a usable battery size in Charge plan",
+      p.capacity && sessions.length?(added*p.capacity/100).toFixed(1)+" kWh":"—")+
+    row("Distance observed","Between odometer readings",m.history?distanceText(m.km/1.609344,1):"—")+
+    linkTo("Plan","Charge plan","Battery")+'</section><section><h2>Recorded costs</h2>'+
+    row("Energy entered",t.charges+" charges",t.energy.toFixed(2)+" kWh")+
+    row("Net spend","After charging refunds",money(t.charging/100))+
+    row("Average cost","Per kWh entered",t.energy?(t.charging/t.energy).toFixed(1)+"p":"—")+
+    linkTo("Costs","Budget & ownership costs","Activity")+'</section></div><div><section><h2>'+(hosted?"Home Assistant history":"Sample history")+'</h2>'+
+    '<p>'+historyStatus()+'</p>'+(observed || (m.history?"<p>No observations this month.</p>":""))+
+    '<small>Up to 90 days. One distance change can include multiple journeys. Energy estimates exclude charging losses.</small></section></div></div>';
+}
+function minutesOfDay(value) {
+  const [h,m]=value.split(":").map(Number);
+  return h*60+m;
+}
+function planEstimate(p,soc,start) {
+  const kwh=Math.max(0,(p.target-soc)*p.capacity/100);
+  const minutes=Math.ceil(60*kwh/p.power);
+  const from=minutesOfDay(p.from),to=minutesOfDay(p.to);
+  let night=0;
+  for (let i=0;i<minutes;i++) {
+    const clock=(start+i)%1440;
+    if (from<to?clock>=from && clock<to:clock>=from || clock<to)
+      night+=Math.min(p.power/60,kwh-i*p.power/60);
+  }
+  return {kwh,minutes,night,cost:(night*p.cheap+(kwh-night)*p.rate)/100};
+}
+function chargePlan(c) {
+  const p=libraryPrefs();
+  const fields=[
+    ["capacity","Usable battery (kWh)",1,250],["power","Charger power (kW)",0.5,500],
+    ["target","Planned charge (%)",40,100],["rate","Day rate (p/kWh)",0,500],["cheap","Off-peak rate (p/kWh)",0,500]
+  ];
+  const current=new Date();
+  const now=String(current.getHours()).padStart(2,"0")+":"+String(current.getMinutes()).padStart(2,"0");
+  return btn("tab-Charging","‹ Charging")+'<h1>Charge plan</h1><div class="split"><div><section><h2>Home charger</h2>'+
+    fields.map(([key,name,min,max])=>'<label>'+name+'<input id="plan'+key+'" type="number" min="'+min+'" max="'+max+
+      '" step="'+(key==="target"?"1":".01")+'" value="'+(key==="capacity"&&!p.capacity?(c.capacity||""):p[key])+'"></label>').join("")+
+    '<label>Off-peak from<input type="time" id="planfrom" value="'+p.from+'"></label><label>Until<input type="time" id="planto" value="'+p.to+'"></label></section></div>'+
+    '<div><section><h2>Cost & finish time</h2><label>Starting battery (%)<input type="number" id="planSoc" min="0" max="100" value="'+(c.soc==null?"":Math.round(c.soc))+'"></label>'+
+    '<label>Start time<input id="planTime" type="time" value="'+now+'"></label>'+btn("calcPlan","Save & calculate","primary")+
+    '<div id="planResult"></div><p>Example UK rates until you set them. Constant power, excluding losses, taper and standing charge. This estimate never changes your car.</p>'+
+    linkTo("Schedule","Car charging schedule","Activity")+linkTo("Costs","Monthly budget","Charging")+'</section></div></div>';
+}
+function calculatePlan() {
+  const p={...libraryPrefs()};
+  for (const k of ["capacity","power","target","rate","cheap","from","to","Soc","Time"]) {
+    const field=$("plan"+k);
+    if (field.value==="" || !field.checkValidity()) {field.focus();return notify("Check the highlighted value.");}
+    if (k in p) p[k]=field.type==="time"?field.value:Number(field.value);
+  }
+  if (p.from===p.to) return notify("Use different start and end times, or set both rates equal for a flat tariff.");
+  const start=minutesOfDay($("planTime").value);
+  const result=planEstimate(p,Number($("planSoc").value),start);
+  const end=start+result.minutes;
+  library.set(recordKey(),p);
+  saveLibrary();
+  $("planResult").innerHTML=row("Energy needed",result.night.toFixed(1)+" kWh off-peak",result.kwh.toFixed(1)+" kWh")+
+    row("Estimated finish",result.minutes+" minutes",time(end).split(" ").pop()+(end>=1440?" +"+Math.floor(end/1440)+"d":""))+
+    row("Estimated cost","",money(result.cost));
+}
+function connectedSchedule(c) {
+  const car=liveCars[garage.active];
+  const enabled=commandAllowed(car,"schedule_charge");
+  return btn("tab-Charging","‹ Charging")+'<h1>Charging schedule</h1><section>'+
+    row("Reported schedule",c.chargeMode || "Not reported",[c.chargeStart,c.chargeEnd].filter(Boolean).join(" – "))+
+    privateRead(car,"read_charge")+'</section>'+
+    (enabled?'<section><h2>Car charging window</h2><p>Use the car’s local clock. An earlier end time means the next day. Check the time in the car after updating.</p>'+
+    '<label>Starts<input type="time" id="windowStart" value="'+(c.chargeStart||"00:30")+'"></label>'+
+    '<label>Ends<input type="time" id="windowEnd" value="'+(c.chargeEnd||"05:30")+'"></label>'+
+    '<div class="bar">'+btn("remote-schedule_charge","Review schedule","primary")+
+    (commandAllowed(car,"schedule_off")?btn("remote-schedule_off","Clear schedule","danger"):"")+'</div></section>':
+    '<p>'+escapeText(car.controlReason || "No schedule control available. Check the connected profile and integration version.")+'</p>')+
+    (inAndroid&&!sample?linkTo("Reminders","Phone reminders","Activity"):"");
+}
+const plugTypes=["CCS2","Type 2","CHAdeMO","CCS1"];
+function journeyPrefs() {
+  const p=libraryPrefs();
+  return '<section><h2>Charging stops</h2>'+row("Your car’s plug","",select("appplug",plugTypes,p.plug,"Plug"))+
+    row("I have my own cable","",btn("pref-cable",p.cable?"Yes":"No"))+
+    '<label>Preferred charging provider<input id="provider" maxlength="64" value="'+escapeText(p.provider)+'" placeholder="All providers"></label>'+
+    '<label>Arrival reserve (%)<input id="reserve" type="number" min="5" max="40" value="'+p.reserve+'"></label>'+
+    '<label>Top up to (%)<input id="topUp" type="number" min="50" max="100" value="'+p.topUp+'"></label>'+
+    btn("saveStops","Save stop preferences","primary")+'<p>These preferences guide the distance estimate. Check charger availability and compatibility before travelling.</p></section>';
+}
+function saveStops() {
+  if (["reserve","topUp"].some(k=>!$(k).value || !$(k).checkValidity())) return notify("Choose a reserve of 5–40% and top up to 50–100%.");
+  Object.assign(libraryPrefs(),{reserve:Number($("reserve").value), topUp:Number($("topUp").value),provider:$("provider").value.trim().slice(0,64)});
+  saveLibrary();
+  notify("Charging preferences updated. Recalculate your trip to apply them.");
 }
 
 const catalogue = [
@@ -1099,16 +1827,33 @@ const paths = {
   Cabin: "M10 14V5a2 2 0 0 1 4 0v9a4 4 0 1 1-4 0M12 16v2",
   Lock: "M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0v3M12 14v3",
   Key: "M11 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0h10m-3 0v3m-3-3v2",
+  Settings: "M12 3v3m0 12v3M3 12h3m12 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2M19 12a7 7 0 1 1-14 0 7 7 0 0 1 14 0M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0",
+  Paint: "M4 4h13v6H4zM17 6h4v7h-9v7M10 16h4v5h-4z",
+  Door:"M5 3h14v18H5zM14 12h2",
+  Window:"M3 16v-4l8-8h10v12zM3 20h18",
+  Tyres:"M6 3h6l2 3v12l-2 3H6l-2-3V6zM9 3v18M17 5l3 4v7l-3 3",
+  Lights:"M13 6a7 7 0 0 1 0 14V6ZM3 8h7m-7 5h7m-7 5h7",
+  Wheel: "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M3 11h6l3 3 3-3h6M12 14v7",
+  Seat: "M6 3v10a4 4 0 0 0 4 4h10M4 7l-1 6q0 7 7 7h7M12 12q-2-2 0-4t0-4m5 8q-2-2 0-4t0-4",
+  Defrost: "M3 6q9-3 18 0l-3 13q-6-2-12 0ZM9 14l1-4 1 1M14 14l1-4 1 1",
   Fan: "M12 12C-1 2 21-3 14 10C24 1 28 22 14 14C24 26 1 26 10 14C-1 24-2 1 12 12Z",
 };
 function icon(key) {
   return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[key]}"/></svg>`;
 }
 function carArt(c) {
+  const p=libraryPrefs();
+  const paint=["", "#24272e","#ffffff","#bc2e39","#acb6c3","#3762a4",p.tint][p.paint];
+  // Colourise the midtones while preserving transparent edges and highlights.
+  const filters=paint ? [1,3,5].map((pos,i)=>{
+    const tone=parseInt(paint.slice(pos,pos+2),16)/255;
+    return '<feFunc'+["R","G","B"][i]+' type="table" tableValues="0 '+(tone*.32)+' '+(tone*.64)+' '+tone+' 1"/>';
+  }).join(""):"";
+  const effects=paint?'<svg class="filterDefs" aria-hidden="true"><defs><filter id="finish" color-interpolation-filters="sRGB"><feColorMatrix type="saturate" values="0"/><feComponentTransfer>'+filters+'</feComponentTransfer></filter></defs></svg>':"";
   const index = c.art;
   const name = catalogue[index][1];
   return art[name]
-    ? `<img alt="${catalogue[index][0]}" src="${art[name]}">`
+    ? `${effects}<img class="${paint?"painted":""}" alt="${catalogue[index][0]}" src="${art[name]}">`
     : `<div class="modelBadge">${icon("Vehicle")}<h1>${escapeText(c.model || catalogue[index][0])}</h1><small>OctaDrive</small></div>`;
 }
 function tile(id, ico, title, sub, disabled = false) {
@@ -1117,25 +1862,33 @@ function tile(id, ico, title, sub, disabled = false) {
 function summary(c) {
   const metric = (key, value, unit) =>
     `<div><small>${icon(key)}${key}</small><b>${value == null ? "—" : Math.round(value)}<span>${unit}</span></b></div>`;
-  return `<div class="readings">${metric("Battery", c.soc, "%")}${metric("Range", c.miles, " mi")}${metric("Cabin", c.cabin, " °C")}</div>`;
+  return `<div class="readings">${metric("Battery", c.soc, "%")}${metric("Range", c.miles==null?null:c.miles*(libraryPrefs().units?1.609344:1), libraryPrefs().units?" km":" mi")}${metric("Cabin", c.cabin, " °C")}</div>`;
 }
 function home(c) {
   const denied = hosted ? "" : garage.reason(c, "doors");
+  const car=hosted?liveCars[garage.active]:null;
+  const fix=detailsFor(car)?.location;
+  const weather=hosted?c.outside:5;
+  const lock=hosted?!car.doors?"Door controls":c.locked===true?"Unlock car":c.locked===false?"Lock car":"Door controls":c.locked?"Unlock car":"Lock car";
+  const action=hosted?(car.doors && c.locked!=null?"remote-"+(c.locked?"unlock":"lock"):"tab-Doors"):"door";
   return `<div class="hero ${c.black ? "black" : ""}">${carArt(c)}</div>${summary(c)}
+ ${c.soc!=null && c.soc<=libraryPrefs().low?'<p class="warning">Low battery · '+Math.round(c.soc)+'%</p>':""}
  <div class="dashboard">
  <button class="tile tall" aria-label="Climate" data-action="tab-Climate"><div class="line">${icon("Fan")}<span>›</span></div>
  <strong>${c.cabin == null ? "—" : Math.round(c.cabin) + "°"}</strong>
- <div class="line"><small>${hosted ? "Climate" : c.air ? "Climate running" : "☁ 5° outside"}</small>${icon("Cabin")}</div></button>
- ${tile(hosted ? "tab-Manage" : "door", "Lock", hosted ? "Door controls" : c.locked ? "Unlock car" : "Lock car", denied || (c.locked == null ? "Check status" : c.locked ? "Locked" : "Unlocked"), !!denied)}
+ <div class="line"><small>${weather!=null?"☁ "+weather+"° outside":escapeText(c.climateMode||"Climate controls")}</small>${icon("Cabin")}</div></button>
+ ${tile(action, "Lock", lock, denied || (c.locked == null ? "Check status" : c.locked ? "Locked" : "Unlocked"), !!denied)}
  ${tile("tab-Key", "Key", "Keyless start", "Bluetooth key · Unavailable")}
  </div>
  <button class="route" data-action="tab-Location"><span>Vehicle location</span><b>${icon("Vehicle")}</b></button>
- <p style="text-align:center">${hosted ? "Location unavailable" : "No vehicle connected"}</p>`;
+ <p style="text-align:center">${fix?"Location reported · "+new Date(fix.updated).toLocaleString("en-GB"):hosted?"Last reported position":"No vehicle connected"}</p>
+ ${hosted && car.controlReason?'<section><p>'+escapeText(car.controlReason)+'</p>'+btn("tab-Manage","Manage profiles","primary")+'</section>':""}
+ <section>${linkTo("Doors","More car controls","Key")}${linkTo("Statistics","Charging & journeys","Activity")}${hosted?privateRead(car):""}</section>`;
 }
 function vehicleView(c) {
   return `<section><h2>Vehicle & equipment</h2>${summary(c)}
  ${row("Doors", c.locked == null ? "No reading" : c.locked ? "Locked" : "Unlocked", icon("Lock"))}
- ${hosted ? "" : row("12 V battery", c.voltage < 12 ? "Protection active" : "Normal", c.voltage + " V") + row("Tyre pressure", "Front / rear", "2.5 / 2.4 bar")}
+ ${hosted ? row("12 V battery","",readingValue("voltage",c.voltage))+row("Odometer","",readingValue("odometer",c.odometer))+linkTo("Doors","More car controls","Key") : row("12 V battery", c.voltage < 12 ? "Protection active" : "Normal", c.voltage + " V") + row("Tyre pressure", "Front / rear", "2.5 / 2.4 bar")}
  </section><section>${row("Ownership", "Service, places and costs", btn("tab-Records", "View ›"))}${row("Vehicle artwork", catalogue[c.art][0], btn("tab-Gallery", "All models ›"))}
  ${row("Exterior", "Display finish", btn("black", c.black ? "Black" : "Original"))}</section>
  ${art.vehiclestatuscabin ? `<div class="cabin"><img alt="Cabin overview" src="${art.vehiclestatuscabin}"></div>` : ""}`;
@@ -1147,6 +1900,7 @@ function climate(c) {
     art[images + name]
       ? `<img alt="" class="layer" style="left:${x}%;top:${y}%;width:${w}%" src="${art[images + name]}">`
       : "";
+  const base=images+"base"+(lightTheme()?"light":"");
   const layouts = {
     seatleft: [24, 44, 21],
     seatright: [55, 43, 21],
@@ -1165,8 +1919,8 @@ function climate(c) {
   return `<div class="bar">${btn("tab-Climate", "‹ Climate")}<h1>Climate controls</h1>${btn("front", c.front ? "Full" : "Front")}</div>
  ${hosted ? liveControls("climate") : `<div class="controls">${btn("air", c.air ? "AC on" : "AC", c.air ? "on" : "", blocked)}${btn("fan", "Fan only", c.fan ? "on" : "", blocked)}${btn("minus", "−", "", blocked || c.target <= 16)}<strong>${c.target}°</strong>${btn("plus", "+", "", blocked || c.target >= 28)}<small>Inside<br>${Math.round(c.cabin)} °C</small></div>`}
  <div class="cabin">
- ${art[images + "base"] ? `<img alt="Climate controls" src="${art[images + "base"]}">` : ""}
- ${c.air ? (c.cabin < c.target ? layer("warm", 23, 32, 54) : layer("cool", 19, 32, 61)) : ""}
+ ${art[base] ? `<img alt="Climate controls" src="${art[base]}">` : cabinGraphic()}
+ ${c.fan ? layer("fan",26,34,48) : c.air ? (c.cabin < (c.target??22) ? layer("warm", 23, 32, 54) : layer("cool", 19, 32, 61)) : ""}
  ${zones.map((k) => (c.features[k] ? layer(k, ...layouts[k]) : "")).join("")}
  ${
    hosted
@@ -1186,7 +1940,7 @@ function settings() {
  ${
    auth
      ? `<p>Signed in · ${sample ? "Home Assistant demo" : "Connected garage"}</p><div class="bar">${btn("tab-Manage", "Manage profiles")}${btn("signout", "Sign out", "danger")}</div>${btn("sample", sample ? "Show connected cars" : "Show HA demo sensors")}`
-     : `<p>${inAndroid ? "Sign in with Home Assistant in your browser. Return to OctaDrive when prompted. This device stays signed in until you sign out or access expires." : "Use your own Home Assistant sign-in. You’ll need the OctaDrive Alpha 2 integration with HTTPS."}</p>
+     : `<p>${inAndroid ? "Sign in with Home Assistant in your browser. Return to OctaDrive when prompted. This device stays signed in until you sign out or access expires." : "Use your own Home Assistant sign-in. You’ll need the OctaDrive Alpha 5 integration with HTTPS."}</p>
  ${hosted ? "" : `<label>Connection
  <select id="connection" style="display:block;width:100%"><option value="remote">Nabu Casa</option><option value="direct">Home Assistant HTTPS</option><option value="vpn">Tailscale Serve</option></select></label>
  <p id="connectionHelp">Paste the remote URL from Home Assistant Cloud. No port forwarding or VPN is needed.</p>
@@ -1196,7 +1950,8 @@ function settings() {
  <p>You can also use the remote HTTPS address from your Home Assistant subscription. Check the address in your browser before signing in.</p></details>`}
  ${btn("login", "Sign in with Home Assistant", "primary")}`
  }
- <p>${connectionMessage}</p></section>
+ <p>${connectionMessage}</p>
+ ${hosted && auth && !sample && !liveCars.length ? btn("refresh", "Try again") : ""}</section>
  ${
    hosted || (inAndroid && tab === "Login")
      ? ""
@@ -1207,14 +1962,17 @@ function settings() {
  ${row("Artwork", "All 17 vehicle models", btn("tab-Gallery", "Browse ›"))}
  </section>`
  }
- <p>OctaDrive Alpha ${inAndroid ? 8 : 4} · Independent companion</p>`;
+ <p>OctaDrive Alpha ${inAndroid ? 9 : 5} · Independent companion</p>`;
 }
 function gallery(c) {
   return `<div class="bar">${btn("tab-Account", "‹ Account")}<h2>Car appearance</h2></div>
  <section class="appearance"><div class="appearancePreview ${c.black ? "black" : ""}">${carArt(c)}</div>
- ${row("Paint", "", btn("black", c.black ? "Black" : "Original paint", c.black ? "on" : ""))}
+ <div class="flex paints">${["Default","Black","White","Red","Silver","Blue","Custom"].map((v,i)=>btn("selectPaint-"+i,v,libraryPrefs().paint===i?"on":"")).join("")}</div>
+ <label>Custom colour<input id="appTint" type="color" value="${libraryPrefs().tint}"></label>
+ ${row("Default finish", "Only changes this illustration", btn("black", c.black ? "Black" : "Original paint", c.black ? "on" : ""))}
+ <p>Paint is approximate. The selected model changes the illustration only.</p>
  <small>Choose a render for this vehicle profile.</small></section>
- <div class="tiles">${catalogue.map(([title, key], i) => `<button data-action="art-${i}" class="tile ${c.art === i ? "on" : ""}" style="display:block;padding:6px;text-align:center"><img style="width:100%;pointer-events:none" src="${art[key] || ""}" alt="">${title}</button>`).join("")}</div>`;
+ <div class="tiles">${catalogue.map(([title, key], i) => `<button data-action="art-${i}" class="tile ${c.art === i ? "on" : ""}" style="display:block;padding:6px;text-align:center">${art[key]?`<img style="width:100%;pointer-events:none" src="${art[key]}" alt="">`:icon("Vehicle")}${title}</button>`).join("")}</div>`;
 }
 const preferences = Object.create(null);
 function vehicleKey(cars, index) {
@@ -1226,6 +1984,10 @@ function vehicleKey(cars, index) {
 function chooseCar(index) {
   const count = hosted ? liveCars.length : garage.cars.length;
   if (!Number.isInteger(index) || index < 0 || index >= count) return;
+  if (garage.active!==index) {
+    ownerDetails=null;
+    monthOffset=0;
+  }
   garage.active = index;
   if (hosted && inAndroid && !sample) saveGaragePreferences();
   tab = "Home";
@@ -1235,8 +1997,10 @@ function chooseCar(index) {
 function carPicker(labels) {
   const entries = labels.map((label,index) => {
     const selected = index === garage.active;
+    const model=hosted ? liveCars[index] : null;
+    const img=art[catalogue[hosted ? (preferences[vehicleKey(liveCars,index)]?.art ?? (label.includes("IM6")?1:0)) : garage.cars[index].art][1]];
     return `<button class="carChoice" data-action="car-${index}" aria-current="${selected ? "true" : "false"}">
-      ${icon("Vehicle")}<span>${label}</span><small>${selected ? "Selected" : "Switch"}</small></button>`;
+      ${img?'<img class="carThumb" alt="" src="'+img+'">':icon("Vehicle")}<span>${label}<small>${model?reportAge(model):"Sample"}</small></span><small>${selected ? "Selected" : "Switch"}</small></button>`;
   }).join("");
   return `<div class="bar">${btn("tab-Home","‹ Home")}<h1>Your vehicles</h1></div>
     <section class="carChoices">${entries}${hosted && labels.length === 1 ? "<p>Home Assistant returned one vehicle for this login.</p>" : ""}</section>
@@ -1246,52 +2010,63 @@ function liveModel() {
   const data = liveCars[garage.active];
   if (!data) return null;
   const label = escapeText(data.model);
-  const values = {...data.readings,...detailsFor(data)?.readings};
+  const values = readingsFor(data);
   const key = vehicleKey(liveCars, garage.active);
   const pref = (preferences[key] ??= {});
-  const im6 = label.includes("IM6");
-  const c = { art: im6 ? 1 : 0, black: true, features: {}, ...pref, model: label, key };
-  for (const [field, item] of Object.entries(values))
+  const model=label.toLowerCase().replace(/[^a-z0-9]/g,"");
+  const match=catalogue.map(([name],i)=>[name.toLowerCase().replace(/ /g,""),i])
+    .sort(([a],[b])=>b.length-a.length).find(([name])=>model.includes(name));
+  const c = { art: match?.[1] ?? 0, black: true, features: {}, ...pref, model: label, key };
+  for (const [field, item] of Object.entries(values)) if (Object.hasOwn(readingLabels,field))
     c[field === "battery" ? "soc" : field === "range" ? "miles" : field] = item.value;
   c.charging = values.charging?.value;
+  c.air = c.climateMode==="On";
+  c.fan = c.climateMode==="Ventilation";
+  c.features={seatleft:c.seatFrontLeft>0,seatright:c.seatFrontRight>0,
+    wheel:c.wheelHeat,windscreen:c.climateMode==="Front defrost",rear:c.rearHeat};
   return c;
 }
 function detailsFor(car) {
-  return car?.target && ownerDetails?.target === car.target && ownerDetails.expires > Date.now()
-    ? ownerDetails : null;
+  if (!car?.target || car.paused || !car.drivers || car.target!==ownerDetails?.target) return null;
+  const readings={}, parts={};
+  for (const [key,part] of Object.entries(ownerDetails.parts)) {
+    if (part.expires<=Date.now() || !car.commands?.includes(key)) continue;
+    parts[key]=part;
+    for(const [field,item] of Object.entries(part.readings||{}))
+      readings[field]={...item,retrieved:part.timeSource==="retrieved"};
+  }
+  return Object.keys(parts).length ? {parts, readings, location:parts.read_details?.location} : null;
 }
 function vehicleLocation() {
-  const car = liveCars[garage.active];
-  const details = detailsFor(car);
-  const fix = details?.location;
-  return btn("tab-Home","‹ Home") + "<section><h2>Vehicle location</h2><p>" +
+  const car = liveCars[garage.active], fix=detailsFor(car)?.location;
+  return btn("tab-Home","‹ Home")+'<section><h2>Vehicle location</h2><p>'+
     (fix ? escapeText(fix.latitude+", "+fix.longitude+" · "+new Date(fix.updated).toLocaleString("en-GB"))
-      : escapeText(details ? "MG did not report a dated GPS fix." : car?.controlReason || "No location is loaded.")) +
-    "</p>" + (car?.commands?.includes("read_details") ? btn("remote-read_details","Read cabin and location") : "") +
+      : escapeText(car?.controlReason || (detailsFor(car)?.parts.read_details?"MG did not report a dated GPS fix.":"No location loaded.")))+
+    "</p>"+privateRead(car)+(fix && inAndroid && libraryPrefs().maps?btn("openMap","Open in Maps"):"")+
     "</section>";
 }
 function liveReport() {
   const data = liveCars[garage.active];
-  const names = {
-    battery: "Battery",
-    range: "Range",
-    cabin: "Cabin",
-    locked: "Doors locked",
-    charging: "Charging",
-  };
-  return `<section><h2>Last report</h2>${
-    Object.entries({...data.readings,...detailsFor(data)?.readings})
-      .map(([key, item]) =>
-        row(
-          names[key],
-          new Date(item.updated).toLocaleString("en-GB"),
-          typeof item.value === "boolean" ? (item.value ? "Yes" : "No") : item.value,
-        ),
-      )
-      .join("") || "No reported values"
-  }</section>`;
+  const values=readingsFor(data);
+  return '<section><h2>Last report</h2><div class="flex">'+privateRead(data)+privateRead(data,"read_charge")+'</div>'+
+    (Object.entries(values).filter(([key])=>Object.hasOwn(readingLabels,key)).map(([key,item])=>row(
+      readingLabels[key],(item.retrieved?"Retrieved ":"")+new Date(item.updated).toLocaleString("en-GB"),readingValue(key,item.value)
+    )).join("")||"<p>No reported values. Check your MG connection.</p>")+'</section>';
 }
-
+function lightTheme() {
+  const theme=libraryPrefs().theme;
+  return theme===1 || (theme===2 && window.matchMedia?.("(prefers-color-scheme: light)")?.matches);
+}
+function cabinGraphic() {
+  return '<svg class="fallbackCabin" viewBox="0 0 200 360" aria-label="Cabin"><rect x="33" y="8" width="134" height="344" rx="56" fill="#58616e" stroke="#9da8b4" stroke-width="3"/><path d="M50 104Q100 81 150 104L142 54Q100 37 58 54Z M50 276Q100 296 150 276L139 312H61Z" fill="#12171e"/><rect x="43" y="108" width="114" height="163" rx="21" fill="#19212b"/><path d="M53 139h35v48H53z M112 139h35v48h-35z M53 209h94v46H53z" fill="#918781" stroke="#c8bab4" stroke-width="3"/><circle cx="130" cy="122" r="11" fill="none" stroke="#aaa" stroke-width="4"/></svg>';
+}
+function sampleBanner() {
+  if (hosted && !sample) return "";
+  const label = hosted ? "HA demo sensors" : "Sample data · no car connected";
+  const exit = inAndroid && signedInPreview ? "resumeGarage" : "tab-Login";
+  const action = hosted ? btn("refresh", "Refresh") : btn(exit, "Exit preview");
+  return `<div class="sample">${label} ${action}</div>`;
+}
 function render() {
   if (hosted && !auth) {
     $("screen").innerHTML = '<div class="login"><h1>OctaDrive</h1><p>'+escapeText(location.host)+'</p>'+settings()+'</div>';
@@ -1315,7 +2090,14 @@ function render() {
           : c.locked === false
             ? "Unlocked"
             : "Saved status";
+  const prefs=c?libraryPrefs():defaults;
+  $("screen").className=(hosted && !sample?"connected ":"")+(c && lightTheme()?"light ":"")+(prefs.snow && new Date().getMonth()===11?"winter ":"")+"page"+tab;
   const output = {
+    Costs: () => costsScreen(),
+    Preferences: () => appearance(c),
+    Doors: () => allControls(c),
+    Reminders: () => reminderScreen(),
+    Statistics: () => statistics(c),
     Home: () => home(c),
     Garage: () => carPicker(labels),
     Vehicle: () => statusScreen(c, labels),
@@ -1324,8 +2106,9 @@ function render() {
     Location: () => vehicleLocation(),
     Trips: () => tripScreen(c),
     Charges: () => btn("tab-Charging","‹ Charging") + chargeBreakdown(c),
-    Plan: () => btn("tab-Charging","‹ Charging") + (hosted ? liveReport() : energy(c)),
-    Tariff: () => btn("tab-Charging","‹ Charging") + (hosted ? liveReport() : energy(c)),
+    Plan: () => chargePlan(c),
+    Tariff: () => chargePlan(c),
+    Simulation: () => btn("tab-Charging","‹ Charging") + energy(c),
     Charging: () => chargingScreen(c),
     Summary: () => btn("tab-Vehicle","‹ Vehicle") + (hosted ? liveReport() : summary(c) + vehicleView(c)),
     Climate: () => climateOverview(c),
@@ -1346,11 +2129,10 @@ function render() {
   };
   if (tab === "Login") { $("screen").innerHTML = '<div class="login"><h1>OctaDrive</h1>'+output.Login()+'</div>'; return; }
   $("screen").innerHTML = `
- <div class="sample">${hosted ? (auth ? (sample ? "HA demo sensors" : "Home Assistant · Alpha") : "OctaDrive · Alpha") : "Sample data · no car connected"}
- ${hosted && auth ? btn("refresh", "Refresh") : hosted ? "" : btn("tab-Login", "Exit preview")}</div>
+ ${sampleBanner()}
  ${
    c && tab === "Home"
-     ? `<header><div><h1>OctaDrive</h1><button class="activeCar" data-action="tab-Garage" aria-label="Switch vehicle">${labels[g.active]} ▾</button></div>
+     ? `<header><div><h1>OctaDrive</h1><button class="activeCar" data-action="tab-Garage" aria-label="Switch vehicle">${labels[g.active]} ▾</button><small>${hosted?reportAge(liveCars[g.active]):"Sample · "+time(g.now)}</small></div>
  ${status ? `<button data-action="tab-${c.charging ? "Charging" : "Vehicle"}" class="status">${icon(c.charging ? "Charging" : "Vehicle")}${status}</button>` : ""}</header>`
      : ""
  }
@@ -1362,6 +2144,7 @@ function render() {
     document.querySelector('[data-action="home"]').disabled = c.owner !== g.user;
   }
   mountControls();
+  if (tab==="Reminders") editReminder();
 }
 let group = "Doors";
 const groups = ["Doors", "Windows", "Tyres", "Lights", "Interior"];
@@ -1369,55 +2152,71 @@ function linkTo(page, label, glyph = "Vehicle") {
   return `<button class="line menu" data-action="tab-${page}">${icon(glyph)}<span>${label}</span>›</button>`;
 }
 function statusScreen(c, labels) {
-  const sides = ["Passenger","Driver","Rear left","Rear right"];
-  const door = c.locked == null ? "Not reported" : c.locked ? "Locked" : "Unlocked";
-  const values = {
-    Doors: [["Central locking",door],["Parking brake"],["Boot","Closed"],["Bonnet"]],
-    Tyres: [], Windows: [],
-    Lights: [["Headlights","Off"],["Side lights","Off"],["Hazards","Off"]],
-    Interior: [["Cabin",c.cabin == null ? null : c.cabin+" °C"],["12 V battery",c.voltage+" V"]]
+  const leftDriver=libraryPrefs().layout===1;
+  const order=leftDriver?["driver","passenger"]:["passenger","driver"];
+  const sides=[...order,"rearLeft","rearRight"];
+  const sideLabels=[...(leftDriver?["Driver","Passenger"]:["Passenger","Driver"]),"Rear left","Rear right"];
+  const fields={
+    Doors:["locked","parkingBrake","boot","bonnet",...sides.map(s=>s+"Door")],
+    Windows:[...sides.map(s=>s+"Window"),"sunroof"],
+    Tyres:["tyreFrontLeft","tyreFrontRight","tyreRearLeft","tyreRearRight"],
+    Lights:["dippedBeam","mainBeam","sideLights"],
+    Interior:["cabin","outside","voltage","seatFrontLeft","seatFrontRight","seatRearLeft","seatRearRight","wheelHeat","rearHeat","climateMode","odometer","journeyKm"],
   };
-  const sideValue = hosted ? null : group === "Tyres" ? "2.5 bar" : group === "Lights" ? "Off" : group === "Interior" ? null : "Closed";
-  if (!["Lights","Interior"].includes(group)) values[group].push(...sides.map(name=>[name,sideValue]));
-  const corner = name => `<div>${icon("Vehicle")}<br>${sideValue || "—"}<small>${name}</small></div>`;
-  const data = hosted ? liveCars[garage.active] : null;
-  const freshest = data ? Object.values(data.readings || {}).map(item => Date.parse(item.updated))
-    .filter(Number.isFinite).reduce((mostRecent, timestamp) => Math.max(mostRecent, timestamp), 0) : 0;
-  const statusNote = data ? (data.connection === "disconnected"
-    ? "Reconnect MG iSMART from Account → Manage profiles."
-    : !freshest ? "Home Assistant has no dated readings for this vehicle."
-    : "Last reported " + new Date(freshest).toLocaleString("en-GB")
-      + (Date.now()-freshest > 30*60000 ? " · Stale" : "")) : "";
+  const diagram=group==="Interior"?["seatFrontLeft","seatFrontRight","seatRearLeft","seatRearRight"]:
+    group==="Lights"?["dippedBeam","mainBeam","sideLights",null]:
+    group==="Doors"?fields.Doors.slice(4):fields[group];
+  const statusArt=art[lightTheme()?"vehiclestatuscabinlight":"vehiclestatuscabin"];
+  const value=key=>{
+    if (!hosted) {
+      if (key?.startsWith("tyre")) return libraryPrefs().pressure===0 ? "2.5 bar" : pressureText(2.5);
+      if (/Door$|Window$|^boot$/.test(key)) return "Closed";
+      if (key==="outside") return "5 °C";
+      if (fields.Lights.includes(key)) return "Off";
+    }
+    return readingValue(key,c[key]);
+  };
+  const corner=i=>{
+    const key=diagram[i];
+    if (!key) return "<div></div>";
+    return '<div>'+icon(group==="Tyres"?"Tyres":group==="Interior"?"Cabin":group==="Lights"?"Lights":"Door")+
+      '<br><b>'+value(key)+'</b><small>'+(group==="Lights"?readingLabels[key]:sideLabels[i])+'</small></div>';
+  };
+  const data=hosted ? liveCars[garage.active] : null;
+  const statusNote=data?data.controlReason||"":"";
   return `<h1>Vehicle</h1>${statusNote ? "<p>"+escapeText(statusNote)+"</p>" : ""}<div class="split"><div>
     <div class="segments">${btn("panel-Doors","Status","on")}${btn("tab-Records","Ownership folder")}</div>
-    <h1>${labels[garage.active]}</h1><small>${hosted ? "Home Assistant" : "Sample readings"}</small>
-    <section class="quarters">${corner(sides[0])}${corner(sides[1])}
-    ${art.vehiclestatuscabin ? '<img alt="Cabin" src="'+art.vehiclestatuscabin+'">' : ""}
-    ${corner(sides[2])}${corner(sides[3])}</section>
+    <h1>${labels[garage.active]}</h1><small>${hosted ? reportAge(data) : "Sample readings"}</small>
+    <section class="quarters">${corner(0)}${corner(1)}
+    ${statusArt ? '<img alt="Vehicle diagram" src="'+statusArt+'">' : cabinGraphic()}
+    ${corner(2)}${corner(3)}</section>
     <div class="flex">${groups.map(k=>btn("panel-"+k,k,k===group?"on":"")).join("")}</div>
     <div class="bar">${btn("tab-Summary","Readings")}${btn("tab-Charging","Charging")}</div></div>
     <div><h1>${group==="Doors"?"Doors & locks":group}</h1><section class="doors">
-    ${values[group].map(([key,v])=>`<div class="row">${icon(key==="Central locking"?"Lock":"Vehicle")}<div>${key}</div><span>${(hosted && !["Cabin","Central locking"].includes(key) ? null : v) ?? "Not reported"}</span></div>`).join("")}</section>
-    <p>Check the parking brake at the vehicle.</p>
-    <section>${linkTo("Equipment","Vehicle & equipment")}${linkTo("Summary","All reported data","Activity")}${linkTo("Location","Vehicle location","Range")}
-    ${data?.commands?.includes("read_details") ? btn("remote-read_details","Read cabin and location") : ""}
+    ${fields[group].map(k=>'<div class="row">'+icon(k==="locked"?"Lock":group==="Windows"?"Window":group==="Doors"?"Door":group==="Interior"?"Cabin":group)+
+    '<div>'+(readingLabels[k]||"Parking brake").replace(/ (door|window)$/,"")+'</div><span>'+value(k)+'</span></div>').join("")}</section>
+    ${group==="Doors"?"<p>Check the parking brake at the vehicle.</p>":""}
+    ${data?privateRead(data)+(data.controlReason?btn("tab-Manage","Manage profiles"):""):""}
+    <section>${linkTo("Doors","More car controls","Key")}${linkTo("Equipment","Vehicle & equipment")}${linkTo("Summary","All reported data","Activity")}${linkTo("Location","Vehicle location","Range")}
     ${group === "Windows" && data?.commands?.includes("close_windows") ? btn("remote-close_windows","Close door windows") : ""}</section>
     </div></div>`;
 }
-function chargeHistory(c) {
-  const manual=(notes.get(recordKey()) || []).filter(r=>r.kind===0)
-    .map(r=>row(escapeText(r.title),r.date,money(r.amount)));
-  const sessions=(c.sessions || []).map(s=>row("Home charge",time(s.time)+" · "+s.kwh.toFixed(2)+" kWh",money(s.cost)));
-  const saved = serverHistory();
+function chargeHistory(c,monthly=false) {
+  const m=monthly?monthData(c):null;
+  const manual=(m?m.items:(notes.get(recordKey()) || [])).filter(r=>r.kind===0||r.kind===5)
+    .map(r=>row(escapeText(r.title),r.date,(r.kind===5?"−":"")+money(r.amount)));
+  const sessions=(monthly && monthOffset!==0?[]:c.sessions||[]).map(s=>row("Home charge",time(s.time)+" · "+s.kwh.toFixed(2)+" kWh",money(s.cost)));
+  const saved = m?.history ? m.observations : serverHistory();
   const observed = saved ? saved.filter(event => event.kind === "charge").map(event => ({
     end: event.time * 1000, before: event.from, after: event.to
   })) : hosted && !sample ? chargeObservations.get(c.key)?.completed || [] : [];
-  const reports = observed.map(charge => row(
-    "Charging observed to stop",
+  const reports = observed.filter(charge=>!m || new Date(charge.end).getMonth()===m.date.getMonth()
+    && new Date(charge.end).getFullYear()===m.date.getFullYear()).map(charge => row(
+    hosted?"Charging observed to stop":"Sample charge",
     new Date(charge.end).toLocaleString("en-GB"),
     charge.before != null && charge.after != null ? charge.before+"% → "+charge.after+"%" : "—"
   ));
-  return "<section>"+([...reports,...sessions,...manual].join("") || "<p>No completed charges in this session.</p>")+linkTo("Records","Charging ledger","Charging")+"</section>";
+  return "<section>"+([...reports,...sessions,...manual].join("") || (monthly?"<p>No completed charges this month.</p>":"<p>No completed charges yet.</p>"))+linkTo("Records","Charging ledger","Charging")+"</section>";
 }
 function chargeBreakdown(c) {
   const sessions = c.sessions || [];
@@ -1425,7 +2224,7 @@ function chargeBreakdown(c) {
   const saved = serverHistory();
   const observed = saved ? saved.filter(event => event.kind === "charge").length :
     hosted && !sample ? (chargeObservations.get(c.key)?.completed.length || 0) : 0;
-  const totalCost = recorded.reduce((sum, record) => sum + record.amount, 0)
+  const totalCost = ownershipTotals(notes.get(recordKey()) || []).charging/100
     + sessions.reduce((sum, session) => sum + session.cost, 0);
   const totalEnergy = recorded.reduce((sum, record) => sum + record.power, 0)
     + sessions.reduce((sum, session) => sum + session.kwh, 0);
@@ -1437,6 +2236,15 @@ function chargeBreakdown(c) {
 }
 
 function serverHistory() {
+  if (!hosted) {
+    const at=new Date();
+    at.setHours(9,30,0,0);
+    return Array.from({length:6},(_,i)=>{
+      const time=at.getTime()/1000-(i+1)*86400;
+      const km=[21.5,52.8,35.2,85.4,11.8,43.1][i]*(garage.active===0?1:1.4);
+      return i%2===0 ? {time,kind:"distance",km} : {time,kind:"charge",from:[0,32,0,22,0,47][i],to:garage.active===0?80:90};
+    });
+  }
   const events = hosted && !sample ? liveCars[garage.active]?.recordedHistory : null;
   return Array.isArray(events) ? events : null;
 }
@@ -1445,7 +2253,7 @@ function vehicleActivity(c) {
   const controls = !hosted && garage.user === c.owner ? btn("clear", "Clear") : "";
   const events = hosted ? (liveCars[garage.active]?.activity || []).map(event => ({
     title: remoteLabels[event.action] || event.action,
-    actor: event.driver,
+    actor: event.driver, time:Date.parse(event.time),
     detail: new Date(event.time).toLocaleString("en-GB"),
     result: event.result
   })) : c.log.map(event => ({title:event.text, actor:event.actor, detail:time(event.time)}));
@@ -1455,9 +2263,9 @@ function vehicleActivity(c) {
       const distance = observation.kind === "distance";
       events.push({
         title: distance ? "Distance driven" : "Charging observed to stop",
-        actor: "Home Assistant",
+        actor: hosted?"Home Assistant":"Sample",
         detail: new Date(observation.time * 1000).toLocaleString("en-GB"),
-        result: distance ? (observation.km / 1.609344).toFixed(1) + " mi" : "",
+        result: distance ? distanceText(observation.km/1.609344,1) : "",
         category: distance ? "Journeys" : "Charging",
         time: observation.time * 1000
       });
@@ -1477,7 +2285,7 @@ function vehicleActivity(c) {
     return `<div data-activity="${category}">${row(escapeText(event.title), escapeText(event.actor + " · " + event.detail), escapeText(event.result || ""))}</div>`;
   });
   return `<section><div class="bar"><h2>Activity</h2>${controls}</div>
-    ${saved ? "<p>Distance is measured between odometer reports. One entry can cover multiple trips.</p>" : ""}
+    ${saved && hosted ? "<p>Distance is measured between odometer reports. One entry can cover multiple trips.</p>" : ""}
     <div class="flex"><label for="activityFilter">Show</label>${select("activityFilter", activityCategories,0,"Activity category")}</div>
     <input type="search" id="activitySearch" aria-label="Search activity" placeholder="Search activity">
     <div id="activityEntries">${entries.join("")}</div>
@@ -1489,13 +2297,16 @@ function chargingScreen(c) {
     <div class="hero chargeArt ${c.black?"black":""}">${carArt(c)}</div>
     <div class="bar"><span class="percent">${pct}<small style="display:inline">%</small></span>Battery</div>
     <section>${c.soc==null?"":'<progress max="100" value="'+pct+'"></progress>'}
+    ${hosted?"<small>"+reportAge(liveCars[garage.active])+"</small>":""}
     <h3>${c.charging==null?"Not reported":c.charging?"Charging now":"Idle"}</h3>
-    ${hosted?"":'<small>Target '+c.limit+'% · '+c.mode+'</small>'}</section>
+    ${hosted ? ["chargeTarget","packPower","currentLimit","pluggedIn","cableLocked","batteryHeating","chargeMinutes"].filter(k=>c[k]!=null).map(k=>row(readingLabels[k],"",readingValue(k,c[k]))).join("")+
+      (c.chargeMinutes!=null?"<p>Estimated finish · "+new Date(Date.parse(readingsFor(liveCars[garage.active]).chargeMinutes.updated)+c.chargeMinutes*60000).toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"})+"</p>":"")+
+      privateRead(liveCars[garage.active],"read_charge"):'<small>Target '+c.limit+'% · '+c.mode+'</small>'+(c.charging?row("Sample power","7 kW",Math.ceil((c.limit-c.soc)*c.capacity*.6/7)+" min remaining"):"")}</section>
     ${hosted ? liveControls("charging") : btn("charge",c.charging?"■　Stop charging":"Start charging","chargeNow",!!garage.reason(c,"charge"))}
-    ${hosted ? liveReport() : '<section>'+linkTo("Schedule","Schedule","Activity")+row("This session",c.sessions.length+" charges",money(c.cost))+btn("tab-Charges","View breakdown ›")+'</section>'}
-    </div><div><div class="bar"><h2>Charges</h2>${btn("tab-Charges","See all")}</div>${chargeHistory(c)}
+    <section>${linkTo("Schedule","Charging schedule","Activity")}${hosted?linkTo("Summary","All readings","Activity"):linkTo("Simulation","Simulate solar & overnight","Charging")}</section>
+    </div><div>${monthlySummary(c)}<div class="bar"><h2>Charges</h2>${btn("tab-Charges","See all")}</div>${chargeHistory(c,true)}
     <h2>Tools & settings</h2><section>${linkTo("Records","Add a charge","Charging")}
-    ${hosted?"":linkTo("Plan","Charge plan","Activity")+linkTo("Tariff","Household tariff","Home")}</section>
+    ${linkTo("Plan","Charge plan & home tariff","Home")+linkTo("Costs","Monthly budget","Activity")+(hosted&&inAndroid&&!sample?linkTo("Reminders","Phone reminders","Activity"):"")}</section>
     </div></div>`;
 }
 function tripTabs() {
@@ -1506,32 +2317,44 @@ function tripScreen(c) {
   return `<div class="split"><div>${tripTabs()}${trip(c)}</div>
     <div><h2>Before you leave</h2><section>${row("Last reported battery","",c.soc==null?"—":Math.round(c.soc)+"%")}
     <label>Departure battery (%)<input id="departureBattery" type="number" min="0" max="100" step="1" value="${departure ?? ""}" placeholder="Use last reading"></label>
-    ${linkTo("Charging","Charging","Charging")}</section></div></div>`;
+    ${linkTo("Charging","Charging","Charging")}${linkTo("Statistics","Charging & journeys","Activity")}${linkTo("Records","Saved places","Range")}</section>${journeyPrefs()}</div></div>`;
 }
 function accountScreen(c,labels) {
   const available=c && (hosted || garage.can(c,"view"));
   return `<div class="split"><div><h1>Account</h1>
   <input id="search" type="search" placeholder="Search settings and features" aria-label="Search settings and features">
   ${c ? select("vehicle",labels,garage.active,"Vehicle")+linkTo("Garage","Your vehicles"):""}
-  <div id="features">${available ? linkTo("Climate","Climate","Fan")+linkTo("Equipment","Vehicle & equipment")+linkTo("Gallery","Car appearance")+linkTo("Summary","Readings","Activity")+linkTo("Records","Ownership folder")+linkTo("Activity","Activity","Activity")+linkTo("Charging","Charging","Charging")+linkTo("Access","Who has access","Key"):""}
+  ${available?'<div class="quickLinks">'+[["Doors","Key","Controls"],["Plan","Charging","Charger"],["Costs","Activity","Costs"],["Preferences","Settings","Settings"]].map(([t,i,label])=>'<button data-action="tab-'+t+'">'+icon(i)+'<small>'+label+'</small></button>').join("")+'</div>':""}
+  <div id="features">${available ?
+    linkTo("Doors","More car controls","Key")+linkTo("Gallery","Car appearance","Paint")+
+    linkTo("Summary","Vehicle readings & alerts","Activity")+linkTo("Preferences","App appearance, units & privacy","Settings")+
+    (inAndroid&&hosted&&!sample?linkTo("Reminders","Notifications & phone reminders","Activity"):"")+
+    linkTo("Schedule","Charging schedule","Activity")+linkTo("Plan","Home charger & tariff","Home")+
+    linkTo("Costs","Cost of ownership & budget","Charging")+linkTo("Statistics","Charging insights & journeys","Activity")+
+    linkTo("Climate","Climate","Fan")+linkTo("Equipment","Vehicle & equipment")+linkTo("Records","Ownership folder & CSV","Activity")+
+    linkTo("Location","Vehicle location","Range")+linkTo("Activity","Activity","Activity")+linkTo("Charging","Charging","Charging")+linkTo("Access","Who has access","Key"):""}
   ${!hosted ? linkTo("Automations","Automations","Activity")+linkTo("Test","Test conditions"):""}</div></div>
-  <div><h1>Account & connection</h1>${settings()}</div></div>`;
+  <div><h1>Account & connection</h1>${inAndroid&&signedInPreview?'<section><p>Sample garage. No commands reach your vehicles.</p>'+btn("resumeGarage","Return to Home Assistant","primary")+row("Driver","Switch accounts",select("user",drivers,garage.user,"Driver"))+row("Test clock",time(garage.now),"")+'<div class="flex">'+btn("time-15","+15m")+btn("time-30","+30m")+btn("time-480","+8h")+'</div></section>':settings()}
+  ${inAndroid&&hosted&&auth?'<section><h2>Try the app</h2><p>Test the MG4 and IM6 with simulated readings and controls. You stay signed in.</p>'+btn("tryPreview","Explore with sample data","primary")+'</section>':""}${hosted&&available?'<section><h2>Background history</h2><p>'+historyStatus()+'</p>'+linkTo("Statistics","Charging & journeys","Activity")+'</section>':""}
+  ${inAndroid?'<section><h2>Android shortcuts</h2><p>Long-press the OctaDrive icon for battery, charging, climate and defrost. The same links are available in the widget and Quick Settings. Each opens a screen for review.</p></section>':""}</div></div>`;
 }
 
 function climateOverview(c) {
   const inside = c.cabin == null ? "—" : Math.round(c.cabin)+"°";
-  const state = hosted ? "Not reported" : c.air ? "AC" : c.fan ? "Fan only" : "Off";
-  const outside = hosted ? "—" : "5°";
+  const state = hosted ? escapeText(c.climateMode||"Not reported") : c.air ? "AC" : c.fan ? "Fan only" : "Off";
+  const outside = hosted ? (c.outside==null?"—":c.outside+"°") : "5°";
+  const left=libraryPrefs().layout===1;
+  const image=art[lightTheme()?"cabinclimatebaselight":"cabinclimatebase"];
   return `<div class="bar">${btn("tab-Home","‹ Home")}<h1>Climate</h1></div>
   <div class="split"><div class="cabin" style="align-self:center">
-  ${art.cabinclimatebase ? '<img alt="Cabin" src="'+art.cabinclimatebase+'">' : icon("Fan")}
-  ${[["Defrost",50,23],["AC",50,39],["Wheel",78,41],["Passenger",25,57],["Driver",76,57],["Rear",50,79]].map(([name,x,y])=>`<button style="left:${x}%;top:${y}%;padding:6px" aria-label="${name}" data-action="tab-Controls">${icon(name==="AC"?"Fan":"Cabin")}</button>`).join("")}</div>
+  ${image ? '<img alt="Cabin" src="'+image+'">' : cabinGraphic()}
+  ${[["Defrost",50,23],["AC",50,39],["Wheel",left?22:78,41],[left?"Driver":"Passenger",25,57],[left?"Passenger":"Driver",76,57],["Rear",50,79]].map(([name,x,y])=>`<button style="left:${x}%;top:${y}%;padding:6px" aria-label="${name}" data-action="climateZone-${name}" class="${(name==="AC"?c.air||c.fan:name==="Wheel"?c.features.wheel:name==="Rear"?c.features.rear:name==="Defrost"?c.features.windscreen:x<50?c.features.seatleft:c.features.seatright)?"on":""}">${icon(name==="AC"?"Fan":name==="Wheel"?"Wheel":name==="Passenger"||name==="Driver"?"Seat":"Defrost")}</button>`).join("")}</div>
   <div><p>Climate · ${state}</p><div class="bar"><div><span class="percent">${inside}</span><small>Inside</small></div><div>☁ ${outside}<small>Outside</small></div></div>
-  <section><h2>Cabin readings</h2>${row("Inside","",inside)}${row("Outside","",outside)}${row("Climate","",state)}</section>
+  <section><h2>Cabin readings</h2>${row("Inside","",inside)}${row("Outside","",outside)}${row("Climate","",state)}${hosted?privateRead(liveCars[garage.active]):""}</section>
   ${btn("tab-Controls","Climate controls","chargeNow")}</div></div>`;
 }
 function chargingWindow(c) {
-  if (hosted) return liveReport();
+  if (hosted) return connectedSchedule(c);
   const clock = minutes => time(minutes).split(" ").pop();
   const blocked = c.owner!==garage.user || !!garage.reason(c,"charge");
   const active = c.mode==="Window";
@@ -1687,6 +2510,9 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") $("modal").hidden = true;
 });
 $("screen").oninput = (e) => {
+  if (e.target.id === "recordSearch") return recordFilter();
+  if (tab==="Trips" && /^place\d+$/.test(e.target.id)) journey().places[Number(e.target.id.slice(5))]=e.target.value.slice(0,80);
+  if (tab==="Trips" && ["full","distance"].includes(e.target.id)) journey()[e.target.id]=Number(e.target.value);
   if (e.target.id === "activitySearch") return filterActivity();
   if (e.target.id !== "search") return;
   const query = e.target.value.trim().toLowerCase();
@@ -1709,6 +2535,18 @@ $("screen").onchange = (e) => {
     c = g.car,
     k = e.target.id,
     n = Number(e.target.value);
+  if (k==="kind" && $("recordForm")) return recordFields();
+  if (["recordKind","recordMonth"].includes(k)) return recordFilter();
+  if (["apptheme","appunits","apppressure","applayout","appplug","apppaint"].includes(k)) {
+    libraryPrefs()[k.slice(3)]=n;
+    saveLibrary();
+    return render();
+  }
+  if (k==="appTint" && /^#[0-9a-f]{6}$/i.test(e.target.value)) {
+    Object.assign(libraryPrefs(),{tint:e.target.value,paint:6});
+    saveLibrary();
+    return render();
+  }
   if (k === "activityFilter") return filterActivity();
   if (k === "departureBattery") {
     if (!e.target.validity.valid) {
@@ -1757,11 +2595,33 @@ $("screen").onclick = (e) => {
     g = garage,
     c = g.car;
   let error;
+  if (inAndroid && key==="tryPreview") return previewGarage();
+  if (inAndroid && key==="resumeGarage") return nativeResume();
   if (key === "tab") {
     tab = arg;
     window.scrollTo(0, 0);
     render();
     if (arg === "Tariff") $("peak")?.scrollIntoView({block:"center"});
+    return;
+  }
+  if (key==="climateZone") {
+    const left=libraryPrefs().layout===1;
+    const targets={
+      AC:"acTemperature",Wheel:"remote-wheel_on",Defrost:"remote-defrost",Rear:"remote-rear_on",
+      Driver:left?"leftSeat":"rightSeat",Passenger:left?"rightSeat":"leftSeat"
+    };
+    tab="Controls";
+    render();
+    window.scrollTo(0,0);
+    if (hosted) {
+      const name=targets[arg];
+      const field=$(name) || document.querySelector('[data-action="'+name+'"]') ||
+        (arg==="AC" && document.querySelector('[data-action="remote-start_ac"]'));
+      if (field) {
+        field.scrollIntoView({block:"center"});
+        field.focus({preventScroll:true});
+      } else notify("This control is unavailable for the selected vehicle.");
+    }
     return;
   }
   if (key === "panel" && groups.includes(arg)) {
@@ -1776,7 +2636,11 @@ $("screen").onclick = (e) => {
   }
   if (key === "car") return chooseCar(Number(arg));
   if (key === "login") return signIn();
-  if (key === "signout") return signOut();
+  if (key === "signout") {
+    if (inAndroid && (notes.size || [...routes.values()].some(r=>r.saved.length))
+        && !window.confirm("Signing out clears saved trips, reminders and ownership records from this device. Export records first if needed. Sign out?")) return;
+    return signOut();
+  }
   if (key === "refresh") return sync();
   if (key === "remote") return remoteCommand(arg);
   if (key === "window" && !hosted) {
@@ -1809,16 +2673,30 @@ $("screen").onclick = (e) => {
       pref.art = Number(arg);
     }
     if (key === "front") pref.front = !selected.front;
-    if (key === "black") pref.black = !selected.black;
+    if (key === "black") {
+      pref.black = !selected.black;
+      libraryPrefs().paint=0;
+      saveLibrary();
+    }
     if (hosted && inAndroid && !sample && ["art","black","front"].includes(key))
       saveGaragePreferences();
+  }
+  if (recordAction(key,arg,field) || companionAction(key,arg,field,selected)) return;
+  if (key==="month") {
+    monthOffset=Math.max(-11, Math.min(0,monthOffset+(arg==="next"?1:-1)));
+    return render();
+  }
+  if (key==="calcPlan") return calculatePlan();
+  if (key==="saveStops") return saveStops();
+  if (key==="selectPaint") {
+    libraryPrefs().paint=Number(arg);
+    saveLibrary();
+    return render();
   }
   if (key === "route") return tripAction(arg,Number(field));
   if (key === "estimate") return estimateTrip(selected);
   if (key === "addrecord") return addRecord();
   if (key === "backup" || key === "restore") return backup(key === "restore");
-  if (key === "remove")
-    return ask("Delete this entry?", () => notes.get(recordKey()).splice(Number(arg), 1));
   if (hosted) return render();
   if (key === "zone" && !g.reason(c, "climate")) {
     c.features[arg] = !c.features[arg];
@@ -1835,6 +2713,7 @@ $("screen").onclick = (e) => {
       garage = initialState();
       notes.clear();
       routes.clear();
+      clearLibrary();
       tab = "Home";
     });
   if (key === "grant") g.changeAccess(Number(arg), field, !c.grants[arg][field]);
