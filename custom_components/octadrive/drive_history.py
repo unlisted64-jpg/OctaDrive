@@ -50,9 +50,37 @@ def append_report(state, readings, now):
         change = distance - previous
         # Ignore rollbacks, resets and jumps faster than 200 km/h.
         if 0 < change <= 200 * gap / 3600 + 0.1:
-            rows.insert(0, {"kind": "distance", "time": seconds, "km": round(change, 1)})
+            rows.insert(
+                0, {"kind": "distance", "time": seconds, "km": round(change, 1)}
+            )
     state["events"] = [row for row in rows if row["time"] >= now - MAX_AGE][:200]
     state["last"] = {"time": seconds, "odometer": distance}
+    return True
+
+
+WHEELS = ("tyreFrontLeft", "tyreFrontRight", "tyreRearLeft", "tyreRearRight")
+
+
+def append_pressures(state, readings, now):
+    """Keep dated wheel readings separate from journey and charge events."""
+    rows = state.get("pressures", [])
+    latest = rows[0]["time"] if rows else 0
+    samples = {}
+    for key in WHEELS:
+        item = readings.get(key, {})
+        value = item.get("value")
+        if type(value) not in (float, int) or not 0 < value <= 10.16:
+            continue
+        try:
+            stamp = datetime.fromisoformat(item.get("updated")).timestamp()
+        except (ValueError, TypeError, OverflowError, OSError):
+            continue
+        if now - MAX_AGE <= stamp <= now + 300 and stamp > latest:
+            samples.setdefault(stamp, {"time": stamp})[key] = value
+    if not samples:
+        return False
+    rows = [samples[t] for t in sorted(samples, reverse=True)] + rows
+    state["pressures"] = [r for r in rows if r["time"] >= now - MAX_AGE][:200]
     return True
 
 
@@ -74,8 +102,15 @@ class VehicleHistory:
             return
         if self.state.get("car") != key:
             self.state = {"car": key}
-        if append_report(self.state, readings, now.timestamp()):
+        changed = append_pressures(self.state, readings, now.timestamp())
+        if append_report(self.state, readings, now.timestamp()) or changed:
             await self.store.async_save(self.state)
+
+    def pressures(self):
+        if not self.session.vin or self.session.history_key() != self.state.get("car"):
+            return []
+        cutoff = datetime.now(UTC).timestamp() - MAX_AGE
+        return [row for row in self.state.get("pressures", []) if row["time"] >= cutoff]
 
     def events(self):
         cutoff = (datetime.now(UTC) - timedelta(days=90)).timestamp()

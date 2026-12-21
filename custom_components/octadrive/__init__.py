@@ -20,6 +20,7 @@ from .access import add_door_controls, handle_door_request, pair_device
 from .demo import demo_cars
 from .direct import DRIVER_ONLY, DriverSession
 from .drive_history import VehicleHistory
+from .logins import SavedLogin, android_devices
 from .vehicle import DOMAIN, snapshot
 
 
@@ -29,7 +30,9 @@ async def async_setup(hass, config):
     await hass.http.async_register_static_paths(
         [
             StaticPathConfig("/octadrive/octadrive-card.js", str(card), False),
-            StaticPathConfig("/octadrive/app.html", str(card.with_name("app.html")), False),
+            StaticPathConfig(
+                "/octadrive/app.html", str(card.with_name("app.html")), False
+            ),
         ]
     )
     hass.data[DOMAIN] = {}
@@ -42,13 +45,16 @@ async def async_setup(hass, config):
 
 async def async_setup_entry(hass, entry):
     if "owner" in entry.data:
-        session = DriverSession(hass, entry.data["model"] == DRIVER_ONLY)
+        session = DriverSession(hass, entry.data["model"] == DRIVER_ONLY, entry)
+        await session.restore()
         hass.data["octadrive_sessions"][entry.entry_id] = session
 
         async def stop(event):
             await session.close()
 
-        entry.async_on_unload(hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, stop))
+        entry.async_on_unload(
+            hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, stop)
+        )
         if not session.driver_only and getattr(entry, "options", {}).get(
             "background_history"
         ):
@@ -57,7 +63,10 @@ async def async_setup_entry(hass, entry):
             hass.data["octadrive_history"][entry.entry_id] = history
             entry.async_on_unload(
                 async_track_time_interval(
-                    hass, history.collect, timedelta(minutes=10), cancel_on_shutdown=True
+                    hass,
+                    history.collect,
+                    timedelta(minutes=10),
+                    cancel_on_shutdown=True,
                 )
             )
     if entry.data.get("demo") or entry.data.get("sensors"):
@@ -85,6 +94,11 @@ async def async_unload_entry(hass, entry):
     return True
 
 
+async def async_remove_entry(hass, entry):
+    if "owner" in entry.data:
+        await hass.async_add_executor_job(SavedLogin(hass, entry).remove)
+
+
 class ArtworkView(HomeAssistantView):
     url = "/api/octadrive/artwork"
     name = "api:octadrive:artwork"
@@ -92,7 +106,12 @@ class ArtworkView(HomeAssistantView):
 
     async def get(self, request):
         user = request.get(KEY_HASS_USER)
-        if not request.secure or not user or not user.is_active or user.system_generated:
+        if (
+            not request.secure
+            or not user
+            or not user.is_active
+            or user.system_generated
+        ):
             raise web.HTTPForbidden()
         hass = request.app[KEY_HASS]
         # HACS replaces the component folder during updates. Prefer the local pack.
@@ -139,9 +158,18 @@ class GarageView(HomeAssistantView):
             if not isinstance(payload, dict):
                 return self.json_message("Invalid request", 400, headers=headers)
             browser = request.get(KEY_HASS_REFRESH_TOKEN_ID)
+            if payload.get("action") == "inbox":
+                return self.json(await session.inbox(payload, browser), headers=headers)
+            if payload.get("action") in ("devices", "sign_out_device"):
+                return self.json(
+                    android_devices(hass, user, browser, session, payload),
+                    headers=headers,
+                )
             if payload.get("action") in ("pair_code", "pair_device", "unpair"):
-                return self.json(pair_device(session, browser, payload), headers=headers)
-            if payload.get("action") not in ("connect", "disconnect"):
+                return self.json(
+                    pair_device(session, browser, payload), headers=headers
+                )
+            if payload.get("action") not in ("connect", "disconnect", "forget"):
                 for target_id, target in hass.data["octadrive_sessions"].items():
                     if target.handle == payload.get("target"):
                         output = await handle_door_request(
@@ -169,6 +197,8 @@ class GarageView(HomeAssistantView):
         ):
             return self.json_message("Access denied", 403, headers=headers)
         hass = request.app[KEY_HASS]
+        if getattr(request, "query", {}).get("session") == "1":
+            return self.json({"active": True}, headers=headers)
         if getattr(request, "query", {}).get("demo") == "1":
             enabled = any(d.get("demo") for d in hass.data[DOMAIN].values())
             return self.json(demo_cars() if enabled else [], headers=headers)
@@ -203,11 +233,17 @@ class GarageView(HomeAssistantView):
                     if session:
                         car = await session.snapshot(data, user.id == data["owner"])
                         if not session.closed:
+                            if user.id == data["owner"]:
+                                car["remembered"] = session.remembered
+                                car["loginError"] = session.login_error
+                                car["deviceManagement"] = True
                             if user.id == data["owner"] and not session.driver_only:
                                 history = hass.data["octadrive_history"].get(key)
                                 car["historyEnabled"] = history is not None
                                 if history is not None:
                                     car["recordedHistory"] = history.events()
+                                    if session.owner_verified and not session.paused:
+                                        car["pressureHistory"] = history.pressures()
                                     car["historyStatus"] = (
                                         "paused" if session.paused else session.status
                                     )

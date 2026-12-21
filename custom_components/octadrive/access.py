@@ -69,6 +69,11 @@ COOLDOWN_SECONDS = 30
 def owner_commands(capabilities):
     """Bind each preset to the action name covered by the single-use confirmation."""
     commands = OWNER_COMMANDS.copy()
+    if "no_wheel_control" in capabilities:
+        commands.pop("wheel_on")
+        commands.pop("wheel_off")
+    if "no_window_control" in capabilities:
+        commands.pop("close_windows")
     if "ac_temperature" in capabilities:
         # MG4 EH32 and MZS3E both use index 8 for 22 °C.
         for temp in range(17, 29):
@@ -137,7 +142,9 @@ class DoorRequest:
 
 
 def available(session):
-    return bool(session and not session.closed and session.api and session.api.is_logged_in)
+    return bool(
+        session and not session.closed and session.api and session.api.is_logged_in
+    )
 
 
 def personal(actor, browser):
@@ -251,6 +258,9 @@ def add_door_controls(car, target, actor, data, uid, browser, users):
                 if callable(getattr(actor.api, method, None))
             ]
     if own and browser == target.browser:
+        car["inboxAvailable"] = not target.paused and callable(
+            getattr(target.api, "get_message_list", None)
+        )
         car["activity"] = [
             {
                 "time": when,
@@ -306,6 +316,8 @@ async def handle_door_request(payload, actor, target, data, uid, browser):
         target.full_access.clear()
         target.pairing = target.companion = None
         target.challenge = None
+        if target.paused and target.remembered and not await target.forget():
+            return {"status": "remove_failed"}
         target.history.appendleft(
             (datetime.now(UTC).isoformat(), uid, operation, "updated")
         )
@@ -436,7 +448,9 @@ async def _send_door_request(challenge, actor, target, uid, browser):
             kwargs = {}
             if challenge.action in ACTIONS:
                 command = (
-                    api.lock_vehicle if challenge.action == "lock" else api.unlock_vehicle
+                    api.lock_vehicle
+                    if challenge.action == "lock"
+                    else api.unlock_vehicle
                 )
             else:
                 if shared and (

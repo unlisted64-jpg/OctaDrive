@@ -1,4 +1,4 @@
-"""One volatile EU iSMART session per profile. Poll only SAIC's saved status."""
+"""One EU iSMART session per profile. Poll only SAIC's saved status."""
 
 import asyncio
 import hashlib
@@ -11,6 +11,8 @@ from contextvars import ContextVar
 from datetime import UTC, datetime
 from time import monotonic
 
+from cryptography.fernet import InvalidToken
+from homeassistant.util.file import WriteError
 from saic_ismart_client_ng import SaicApi
 from saic_ismart_client_ng.api.vehicle_charging import (
     ChargeCurrentLimitCode,
@@ -18,6 +20,8 @@ from saic_ismart_client_ng.api.vehicle_charging import (
     TargetBatteryCode,
 )
 from saic_ismart_client_ng.model import SaicApiConfiguration
+
+from .logins import SavedLogin, active_login
 
 DRIVER_ONLY = "Shared driver only"
 
@@ -114,6 +118,10 @@ def _vehicle_readings(basic, updated):
         ("odometer", "mileage", 1, 20_000_000, 10),
         ("journeyKm", "currentJourneyDistance", 0, 65_534, 10),
         ("voltage", "batteryVoltage", 1, 200, 10),
+        ("powerMode", "powerMode", 0, 254, 1),
+        ("canBusActive", "canBusActive", 0, 1, 1),
+        ("vehicleAlarmStatus", "vehicleAlarmStatus", 0, 254, 1),
+        ("wheelTyreMonitorStatus", "wheelTyreMonitorStatus", 0, 254, 1),
         ("outside", "exteriorTemperature", -40, 85, 1),
         ("seatFrontLeft", "frontLeftSeatHeatLevel", 0, 3, 1),
         ("seatFrontRight", "frontRightSeatHeatLevel", 0, 3, 1),
@@ -265,6 +273,11 @@ def vehicle_capabilities(vehicle):
     features = set()
     if series.startswith(("EH32", "MZS3E")):
         features.add("ac_temperature")
+    if series.startswith("EH32"):
+        if options.get("SWH") != "1":
+            features.add("no_wheel_control")
+        if options.get("CTRLWIN") != "1":
+            features.add("no_window_control")
     if options.get("BTYPE") == "1":
         features.add("charge_target")
     if options.get("HEATEDSEAT") == "1":
@@ -275,8 +288,14 @@ def vehicle_capabilities(vehicle):
 
 
 class DriverSession:
-    def __init__(self, hass, driver_only=False):
+    def __init__(self, hass, driver_only=False, entry=None):
         self.hass = hass
+        self.owner = entry.data["owner"] if entry else None
+        self.login = SavedLogin(hass, entry) if entry else None
+        self.remembered = False
+        self.login_error = None
+        self.device_list = {}
+        self.unwatch = None
         self.driver_only = driver_only
         self.handle = secrets.token_urlsafe()
         self.owner_verified = False
@@ -290,6 +309,7 @@ class DriverSession:
         self.paused = False
         self.challenge = None
         self.browser = None
+        self.next_inbox = 0
         self.next_action = 0
         self.busy = False
         self.api = self.vin = None
@@ -302,6 +322,10 @@ class DriverSession:
         self.status = "disconnected"
 
     async def _clear(self):
+        if self.unwatch:
+            self.unwatch()
+            self.unwatch = None
+        self.device_list.clear()
         self.handle = secrets.token_urlsafe()
         self.owner_verified = False
         self.mg_role = "unknown"
@@ -329,14 +353,75 @@ class DriverSession:
         async with self.lock:
             await self._clear()
 
+    async def forget(self):
+        if self.login:
+            try:
+                await self.hass.async_add_executor_job(self.login.remove)
+            except OSError:
+                self.login_error = "remove_failed"
+                return False
+        self.remembered = False
+        self.login_error = None
+        return True
+
+    def watch_login(self):
+        if not self.browser or not self.login:
+            return
+        browser = self.browser
+
+        def revoked():
+            # Block all pending actions before yielding for disk or network I/O.
+            if self.browser != browser:
+                return
+            self.browser = self.companion = self.pairing = self.challenge = None
+            self.handle = secrets.token_urlsafe()
+            self.paused = True
+            self.grants.clear()
+            self.hass.async_create_task(self._revoked())
+
+        self.unwatch = self.hass.auth.async_register_revoke_token_callback(
+            browser, revoked
+        )
+
+    async def _revoked(self):
+        async with self.lock:
+            if self.browser is None:
+                await self.forget()
+                await self._clear()
+
+    async def restore(self):
+        """Re-authenticate once on setup. Never restore grants or pending actions."""
+        async with self.lock:
+            try:
+                saved = await self.hass.async_add_executor_job(self.login.load)
+                if saved is None:
+                    return
+                email, password, vin, browser = saved
+                if active_login(self.hass, self.owner, browser):
+                    result = await self._connect(email, password, "", browser, vin)
+                    if result in ("connected", "no_data") and active_login(
+                        self.hass, self.owner, browser
+                    ):
+                        self.remembered = True
+                        self.watch_login()
+                        return
+            except (InvalidToken, OSError, TypeError, ValueError):
+                logging.getLogger(__name__).warning("Could not open a saved MG login")
+            await self._clear()
+            if await self.forget():
+                self.login_error = "restore_failed"
+
     async def manage(self, payload, browser=None):
         """Only called by the authorised driver through the HTTPS view."""
         async with self.lock:
             if self.closed:
                 return "unavailable"
             if payload.get("action") == "disconnect":
+                removed = await self.forget()
                 await self._clear()
-                return "disconnected"
+                return "disconnected" if removed else "remove_failed"
+            if payload.get("action") == "forget":
+                return "forgotten" if await self.forget() else "remove_failed"
             if payload.get("action") != "connect" or self.api:
                 return "invalid"
             email = payload.get("email")
@@ -352,12 +437,40 @@ class DriverSession:
                 or not re.fullmatch("(?:[A-Za-z0-9]{6})?", suffix)
             ):
                 return "invalid"
+            remember = payload.get("remember", False)
+            if type(remember) is not bool or (
+                remember
+                and (not self.login or not active_login(self.hass, self.owner, browser))
+            ):
+                return "invalid"
             if monotonic() < self.next_login:
                 return "wait"
+            if (self.remembered or self.login_error) and not await self.forget():
+                return "remove_failed"
             self.next_login = monotonic() + 30
-            return await self._connect(email, password, suffix, browser)
+            result = await self._connect(email, password, suffix, browser)
+            if result not in ("connected", "no_data"):
+                return result
+            if (
+                self.login
+                and browser
+                and not active_login(self.hass, self.owner, browser)
+            ):
+                await self._clear()
+                return "failed"
+            self.watch_login()
+            if remember:
+                try:
+                    await self.hass.async_add_executor_job(
+                        self.login.save, email, password, self.vin, browser
+                    )
+                    self.remembered = True
+                except (OSError, ValueError, WriteError):
+                    if await self.forget():
+                        self.login_error = "save_failed"
+            return result
 
-    async def _connect(self, email, password, suffix, browser):
+    async def _connect(self, email, password, suffix, browser, saved_vin=None):
         token = PRIVATE_REQUEST.set(True)
         config = LoginConfig(email, password)
         try:
@@ -376,20 +489,31 @@ class DriverSession:
                 matches = {
                     v.vin
                     for v in vehicles
-                    if v.vin and v.vin.upper().endswith(suffix.upper())
+                    if v.vin
+                    and (
+                        v.vin == saved_vin
+                        if saved_vin
+                        else v.vin.upper().endswith(suffix.upper())
+                    )
                 }
                 if len(matches) != 1:
                     return "choose" if len(matches) > 1 else "missing"
                 self.vin = matches.pop()
                 owner_car = next(
-                    (v for v in vehicles if v.vin == self.vin and v.isSubaccount is False),
+                    (
+                        v
+                        for v in vehicles
+                        if v.vin == self.vin and v.isSubaccount is False
+                    ),
                     None,
                 )
                 self.owner_verified = owner_car is not None
                 if owner_car:
                     self.mg_role = "owner"
                     self.capabilities = vehicle_capabilities(owner_car)
-                elif any(v.vin == self.vin and v.isSubaccount is True for v in vehicles):
+                elif any(
+                    v.vin == self.vin and v.isSubaccount is True for v in vehicles
+                ):
                     self.mg_role = "shared"
                 await self._read()
                 return self.status
@@ -400,6 +524,60 @@ class DriverSession:
             PRIVATE_REQUEST.reset(token)
             if self.status not in ("connected", "no_data"):
                 await self._clear()
+
+    async def inbox(self, payload, browser):
+        """Read only VIN-specific messages on the original owner's session."""
+        group = payload.get("group")
+        if group not in ("ALARM", "COMMAND"):
+            return {"status": "invalid"}
+        async with self.lock:
+            if (
+                not browser
+                or browser != self.browser
+                or not self.owner_verified
+                or self.paused
+                or self.closed
+                or not self.vin
+                or not self.api
+                or not self.api.is_logged_in
+                or self.driver_only
+                or payload.get("target") != self.handle
+            ):
+                return {"status": "denied"}
+            if monotonic() < self.next_inbox:
+                return {"status": "wait"}
+            self.next_inbox = monotonic() + 5
+            token = PRIVATE_REQUEST.set(True)
+            try:
+                async with asyncio.timeout(12):
+                    result = await self.api.get_message_list(
+                        page_num=1, page_size=30, message_group=group
+                    )
+                if (
+                    result is None
+                    or self.paused
+                    or self.closed
+                    or self.browser != browser
+                ):
+                    return {"status": "unavailable"}
+                items = []
+                for message in result.messages[:30]:
+                    if message.vin != self.vin:
+                        continue
+                    when = message.create_time_utc
+                    items.append(
+                        {
+                            "title": (message.title or "")[:160],
+                            "body": (message.content or "")[:800],
+                            "time": when.isoformat() if when else None,
+                            "unread": message.readStatus == 0,
+                        }
+                    )
+                return {"status": "ok", "items": items}
+            except Exception:  # noqa: BLE001 - MG exceptions can contain account details.
+                return {"status": "unavailable"}
+            finally:
+                PRIVATE_REQUEST.reset(token)
 
     async def _read(self):
         response = await self.api.get_vehicle_status_cached(self.vin)
@@ -421,9 +599,22 @@ class DriverSession:
 
     async def history_report(self):
         data = await self.snapshot({"model": ""}, False)
-        if not self.api or self.closed or self.paused or data["connection"] != "connected":
+        if (
+            not self.api
+            or self.closed
+            or self.paused
+            or data["connection"] != "connected"
+        ):
             return None, {}
         readings = dict(data["readings"])
+        if self.owner_verified:
+            readings.update(
+                {
+                    key: item
+                    for key, item in self.saved_details.items()
+                    if key.startswith("tyre")
+                }
+            )
         if self.odometer:
             readings["odometer"] = self.odometer
         return self.history_key(), readings
@@ -431,6 +622,8 @@ class DriverSession:
     async def snapshot(self, data, owner):
         async with self.lock:
             if self.api and not self.api.is_logged_in:
+                if self.remembered:
+                    await self.forget()
                 await self._clear()
             if self.api and self.vin and monotonic() >= self.next_check:
                 token = PRIVATE_REQUEST.set(True)
@@ -439,6 +632,8 @@ class DriverSession:
                         await self._read()
                 except Exception:  # noqa: BLE001 - MG errors may include the full account response
                     if not self.api.is_logged_in:
+                        if self.remembered:
+                            await self.forget()
                         await self._clear()
                     else:
                         self.status = "offline"

@@ -28,8 +28,8 @@ header select{display:block;background:transparent;font-size:22px;letter-spacing
 option{background:#272d36}
 .status{font-size:13px;background:#ffffff10;padding:8px 12px;border-radius:22px;display:flex;align-items:center;gap:6px}
 .hero{margin:4px -21px 0;height:clamp(184px,30vh,299px);display:flex;align-items:center;justify-content:center;overflow:hidden}
-.hero img{width:110%;transform:scale(1.27) translateY(-2%);height:auto;flex-shrink:0;object-fit:contain;max-height:100%}
-.hero {position:relative;background:radial-gradient(ellipse 44% 7% at 50% 80%,#000b,transparent)}.hero.black img{filter:grayscale(100%) brightness(.62) contrast(1.2)}
+.hero .carStack{width:110%;transform:scale(1.27) translateY(-2%);height:auto;flex-shrink:0;object-fit:contain;max-height:100%}
+.hero {position:relative;}.hero.black img{filter:grayscale(100%) brightness(.62) contrast(1.2)}
 .readings{padding:8px 0 17px;text-align:center}
 .readings>div{flex:1}.readings b{display:block;font-size:27px;line-height:1.2;margin-top:6px;font-weight:600;letter-spacing:-1px}
 .readings span{font-size:15px;margin-left:3px;font-weight:400;color:#c6cbd1}
@@ -80,8 +80,8 @@ header{padding:0;align-items:center}
 header h1{font-size:22px;font-weight:500}
 header small{font-size:14px;margin-top:2px}
 .status{font-size:15px;font-weight:500}
-.hero{margin:0 -4.35%;height:min(57vw,410px);overflow:visible;background:radial-gradient(ellipse 49% 19% at 50% 88%,#050607 40%,transparent)}
-.hero img{width:100%;max-height:100%;transform:scale(1.31) translateY(3%);-webkit-box-reflect:below -17% linear-gradient(transparent 72%,#ffffff69)}
+.hero{margin:0 -4.35%;height:min(57vw,410px);overflow:visible;}
+.hero .carStack{width:100%;max-height:100%;transform:scale(1.31) translateY(3%)}
 .hero.black img{filter:grayscale(1) brightness(.76) contrast(1.13)}
 .readings{position:relative;padding:5px 0 20px}
 .readings svg,.doors svg{color:#79bbff}
@@ -120,7 +120,7 @@ nav button[aria-pressed=true] span{background:#373c42}
 .hero img{pointer-events:none}
 .split select{max-width:100%}
 @media(min-width:560px){.split>div{overflow:auto;max-height:calc(100dvh - 192px);scrollbar-width:none}.split:has(.chargeArt)>div,.split:has(#features)>div{max-height:calc(100dvh - 161px)}}
-.hero:not(.chargeArt) img{transform:scale(1.34) translateY(-1%);-webkit-box-reflect:below -32% linear-gradient(transparent 72%,#fff5)}
+.hero:not(.chargeArt) .carStack{transform:scale(1.34) translateY(-1%)}
 .hero.black img{filter:grayscale(.89) brightness(.83) contrast(1.04)}
 .dashboard .tall{min-height:128px;padding:12px 16px}
 .sample,.sample button,.status{font-size:14px}
@@ -136,7 +136,7 @@ body{background:#131619}
 .segments button{white-space:nowrap}
 .split section .menu:last-child{border-bottom:none}
 .split>div{overflow-wrap:anywhere}
-.chargeArt img{transform:scale(1.1) translateY(3%)}
+.chargeArt .carStack{transform:scale(1.1) translateY(3%)}
 .split progress{height:18px}
 .split progress::-webkit-progress-bar{background:#303338;border-radius:12px}
 .split progress::-webkit-progress-value{background:#78b9fb;border-radius:12px}
@@ -177,7 +177,7 @@ body{background:#131619}
 header .activeCar{background:none;color:var(--blue);padding:1px 0;font-weight:500;font-size:15px;min-height:30px;margin:0;text-align:left}
 header small{margin:0}
 .hero:not(.chargeArt){height:min(51vw,374px)}
-.hero:not(.chargeArt) img{transform:scale(1.325) translateY(0%)}
+.hero:not(.chargeArt) .carStack{transform:scale(1.325) translateY(0%)}
 .dashboard .tile{border-top:1px solid #586069}
 .dashboard .tile:before{display:none}
 .winter .dashboard .tile:before{display:block;top:-3px;height:4px}
@@ -193,7 +193,7 @@ header small{margin:0}
 .light .route{color:white}.light .row,.light .doors .row{border-color:#dbe3ea}
 #screen.light button.on,#screen.light button.primary,#screen.light .segments .on,.light nav button[aria-pressed=true] span{color:white;background:#275a94}
 #screen.light button.danger{background:#fbdfdf;color:#8f1d13}
-.light .hero{background:radial-gradient(ellipse 47% 12% at 50% 85%,#32445b60,transparent)}
+.light .hero{}
 .doors .row{gap:7px;font-size:16px;overflow-wrap:normal}
 .doors .row>span{font-size:14px;flex-shrink:0}
 #screen .controlSet select,#screen .controlSet button{min-height:46px}
@@ -207,6 +207,14 @@ header small{margin:0}
 .carChoice{grid-template-columns:23% 1fr auto;min-height:80px}
 .carThumb{width:100%;max-height:68px;object-fit:contain;filter:grayscale(.85) contrast(1.1)}
 .controlSet :focus{outline:2px solid var(--blue)}
+
+.carStack{display:block;position:relative;aspect-ratio:16/9;flex-shrink:0}
+.appearancePreview .carStack{width:min(100%,391px);margin:auto}
+#screen .carStack img{display:block;width:100%;height:auto;max-height:none;transform:none}
+#screen .carStack .ground{position:absolute;top:0;margin-top:33.333333%;left:0}
+#screen .carStack .tintedShadow{filter:url(#shadowTint)}
+#screen .black .carStack img:not(.painted):not(.tintedShadow){filter:grayscale(1) brightness(.83) contrast(1.04)}
+.floor{opacity:.6}.light .floor{opacity:.3}.shadowdark{opacity:.25}
 </style>
 </head>
 <body>
@@ -1395,7 +1403,7 @@ async function backup(restore) {
 const library = new Map();
 let libraryReady = false;
 const defaults = {
-  theme: 0, units: 0, pressure: 0, paint: 0, tint: "#4579c6",
+  theme: 0, unitVersion: 1, units: 0, pressure: 1, paint: 0, tint: "#4579c6",
   plug: 0, cable: true, provider: "", reserve: 15, topUp: 80, budget: 0,
   capacity: 0, rate: 26, cheap: 7, from: "00:30", to: "05:30",
   power: 7, target: 80, low: 20, maps: true, layout: 0, snow: true,
@@ -1415,6 +1423,12 @@ function cleanPrefs(raw) {
   const p = {...defaults};
   for (const [key, value] of Object.entries(p)) {
     if (typeof raw?.[key] === typeof value) p[key] = raw[key];
+  }
+  // Older profiles saved the previous defaults alongside unrelated settings.
+  if (raw?.unitVersion !== 1) {
+    p.units=defaults.units;
+    p.pressure=defaults.pressure;
+    p.unitVersion=1;
   }
   if (!/^#[a-f0-9]{6}$/i.test(p.tint)) p.tint = defaults.tint;
   for (const key of ["from","to"]) if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(p[key])) p[key]=defaults[key];
@@ -1475,6 +1489,8 @@ function pressureText(bar) {
   return [(bar).toFixed(2)+" bar",Math.round(bar*14.5038)+" psi",Math.round(bar*100)+" kPa"][i];
 }
 const readingLabels = {
+  vehicleAlarmStatus:"Alarm (raw)", wheelTyreMonitorStatus:"Tyre monitor (raw)",
+  powerMode:"Power mode (raw)", canBusActive:"CAN bus active (raw)",
   battery:"Battery", range:"Range", cabin:"Cabin", outside:"Outside", locked:"Central locking",
   odometer:"Odometer", journeyKm:"Current journey", charging:"Charging", voltage:"12 V battery",
   pluggedIn:"Plug connected", packPower:"Pack power (− into battery)", packVoltage:"Pack voltage",
@@ -1637,6 +1653,72 @@ function companionAction(key,arg,field,c) {
     notify("Battery warning saved.");
   } else return false;
   return true;
+}
+
+function pressureHistory() {
+  const car=liveCars[garage.active];
+  const title=btn("tab-Vehicle","‹ Vehicle")+"<h1>Pressure history</h1><h2>"+escapeText(car.model)+"</h2>";
+  const rows=car.pressureHistory || [];
+  if (!rows.length) {
+    const reason=!car.owner ? "Pressure history is private to the owner." :
+      !car.historyEnabled ? "Enable background history in the Home Assistant integration options." :
+      car.pressureHistory===undefined ? "Check that Home Assistant has Alpha 8 and the primary MG account is connected." :
+      "Waiting for a dated tyre reading from MG.";
+    return title+"<section>"+reason+"</section>";
+  }
+  const wheels=["tyreFrontLeft","tyreFrontRight","tyreRearLeft","tyreRearRight"];
+  return title+"<p>Saved by Home Assistant for up to 90 days. Check the date on each reading.</p>"+
+    rows.map(item=>"<section><h2>"+new Date(item.time*1000).toLocaleString("en-GB")+"</h2>"+
+      wheels.map(k=>row(readingLabels[k],"",readingValue(k,item[k]))).join("")+"</section>").join("");
+}
+
+let inboxView=null;
+async function loadInbox(group) {
+  const car=liveCars[garage.active];
+  if (!hosted || !auth || sample || tab!=="Inbox" || !car?.target || !car.inboxAvailable ||
+      !["ALARM","COMMAND"].includes(group) || inboxView?.busy) return;
+  const request={target:car.target,group,busy:true};
+  inboxView=request;
+  render();
+  try {
+    const result=await callGarageAPI("POST","octadrive/garage",{action:"inbox",target:car.target,group});
+    if (result.status==="ok" && Array.isArray(result.items)) request.items=result.items;
+    else request.error=result.status==="wait"?"Wait five seconds between requests.":"MG inbox unavailable. Check your primary connection.";
+  } catch {
+    request.error="Could not load messages. Check Home Assistant.";
+  }
+  if (inboxView!==request || tab!=="Inbox") return;
+  request.busy=false;
+  render();
+}
+function inboxScreen() {
+  const car=liveCars[garage.active];
+  const title=btn("tab-Account","‹ Account")+"<h1>MG inbox</h1><h2>"+escapeText(car.model)+"</h2>";
+  if (!car.inboxAvailable) return title+"<p>Use the original session that connected the primary MG account on Home Assistant Alpha 8 or later.</p>"+btn("tab-Manage","Manage profiles");
+  const options=["ALARM","COMMAND"].map((group,i)=>btn("inbox-"+group,i?"Commands":"Alarms",
+    inboxView?.group===group?"on":"",!!inboxView?.busy)).join("");
+  const messages=inboxView?.items;
+  const body=messages ? messages.map(item=>"<section><small>"+(item.unread?"Unread · ":"")+
+    (item.time?new Date(item.time).toLocaleString("en-GB"):"Time unavailable")+
+    "</small><h2>"+escapeText(item.title)+"</h2><p>"+escapeText(item.body)+"</p></section>").join("") ||
+    "<p>No matching messages for this car.</p>" :
+    "<p>"+(inboxView?.error || (inboxView?.busy?"Loading…":"Select a category to read messages."))+"</p>";
+  return title+'<div class="segments">'+options+'</div><small>Only messages for this vehicle in the latest 30 results. Reading here leaves them unchanged in MG.</small>'+body;
+}
+
+function vehicleSupport() {
+  const car=liveCars[garage.active], report=readingsFor(car);
+  const readings=["locked","driverDoor","driverWindow","sunroof","tyreFrontLeft","wheelTyreMonitorStatus",
+    "dippedBeam","vehicleAlarmStatus","powerMode","canBusActive","cabin","outside","climateMode","battery","charging","chargeTarget"];
+  const commands=["lock","unlock","start_ac","stop_ac","ventilate","defrost","rear_on","wheel_on","close_windows",
+    "start_charge","stop_charge","battery_heat_on","flash_lights"];
+  return btn("tab-Account","‹ Account")+"<h1>Vehicle support</h1><h2>"+escapeText(car.model)+"</h2>"+
+    '<div class="split"><div><h2>Last report</h2><small>'+reportAge(car)+"</small><section>"+
+    readings.map(key=>row(readingLabels[key],"",readingValue(key,report[key]?.value))).join("")+
+    row("Location","",detailsFor(car)?.location?"Reported":"Not reported")+"</section>"+linkTo("Summary","All reported data","Activity")+
+    "</div><div><h2>Controls</h2><p>Available actions depend on your session. MG has not confirmed that the vehicle will carry them out.</p><section>"+
+    commands.filter(k=>remoteLabels[k]).map(k=>row(remoteLabels[k],"",commandAllowed(car,k)?"Unverified":"Unavailable")).join("")+
+    "</section>"+linkTo("Doors","More car controls","Key")+"</div></div>";
 }
 
 // Charging comes from two different sources. Do not count a manual bill and
@@ -1861,10 +1943,17 @@ function carArt(c) {
     return '<feFunc'+["R","G","B"][i]+' type="table" tableValues="0 '+(tone*.32)+' '+(tone*.64)+' '+tone+' 1"/>';
   }).join(""):"";
   const effects=paint?'<svg class="filterDefs" aria-hidden="true"><defs><filter id="finish" color-interpolation-filters="sRGB"><feColorMatrix type="saturate" values="0"/><feComponentTransfer>'+filters+'</feComponentTransfer></filter></defs></svg>':"";
+  const shadowColour=paint || (c.black ? "#24272e" : "");
+  const shadowFilter=shadowColour
+    ? '<svg class="filterDefs" aria-hidden="true"><defs><filter id="shadowTint" color-interpolation-filters="sRGB"><feFlood flood-color="'+shadowColour+'"/><feComposite in2="SourceAlpha" operator="in"/></filter></defs></svg>'
+    : "";
   const index = c.art;
   const name = catalogue[index]?.[1];
+  const shadow = lightTheme() ? "shadow" : "shadowdark";
+  const layers = ["floor",shadow].map(layer => art[name+layer]
+    ? `<img class="ground ${layer}${layer==="floor" ? (paint?" painted":"") : (shadowColour?" tintedShadow":"")}" alt="" src="${art[name+layer]}">` : "").join("");
   return art[name]
-    ? `${effects}<img class="${paint?"painted":""}" alt="${catalogue[index][0]}" src="${art[name]}">`
+    ? `${effects}${shadowFilter}<span class="carStack">${layers}<img class="${paint?"painted":""}" alt="${catalogue[index][0]}" src="${art[name]}"></span>`
     : `<div class="modelBadge"><h1>${catalogue[index]?.[0] ?? c.model}</h1></div>`;
 }
 function tile(id, ico, title, sub, disabled = false) {
@@ -1899,7 +1988,7 @@ function home(c) {
 function vehicleView(c) {
   return `<section><h2>Vehicle & equipment</h2>${summary(c)}
  ${row("Doors", c.locked == null ? "No reading" : c.locked ? "Locked" : "Unlocked", icon("Lock"))}
- ${hosted ? row("12 V battery","",readingValue("voltage",c.voltage))+row("Odometer","",readingValue("odometer",c.odometer))+linkTo("Doors","More car controls","Key") : row("12 V battery", c.voltage < 12 ? "Protection active" : "Normal", c.voltage + " V") + row("Tyre pressure", "Front / rear", "2.5 / 2.4 bar")}
+ ${hosted ? row("12 V battery","",readingValue("voltage",c.voltage))+row("Odometer","",readingValue("odometer",c.odometer))+linkTo("Doors","More car controls","Key") : row("12 V battery", c.voltage < 12 ? "Protection active" : "Normal", c.voltage + " V") + row("Tyre pressure", "Front / rear", pressureText(2.5)+" / "+pressureText(2.4))}
  </section><section>${row("Ownership", "Service, places and costs", btn("tab-Records", "View ›"))}${row("Vehicle artwork", catalogue[c.art]?.[0] ?? c.model, btn("tab-Gallery", "All models ›"))}
  ${row("Exterior", "Display finish", btn("black", c.black ? "Black" : "Original"))}</section>
  <div class="cabin">${statusImage()}</div>`;
@@ -1940,7 +2029,7 @@ function settings() {
  ${
    auth
      ? `<p>Signed in · ${sample ? "Home Assistant demo" : "Connected garage"}</p><div class="bar">${btn("tab-Manage", "Manage profiles")}${btn("signout", "Sign out", "danger")}</div>${btn("sample", sample ? "Show connected cars" : "Show HA demo sensors")}`
-     : `<p>${inAndroid ? "Sign in with Home Assistant in your browser. Return to OctaDrive when prompted. This device stays signed in until you sign out or access expires." : "Use your own Home Assistant sign-in. You’ll need the OctaDrive Alpha 6 integration with HTTPS."}</p>
+     : `<p>${inAndroid ? "Sign in with Home Assistant in your browser. Return to OctaDrive when prompted. This device stays signed in until you sign out or access expires." : "Use your own Home Assistant sign-in. You’ll need the OctaDrive Alpha 8 integration with HTTPS."}</p>
  ${hosted ? "" : `<label>Connection
  <select id="connection" style="display:block;width:100%"><option value="remote">Nabu Casa</option><option value="direct">Home Assistant HTTPS</option><option value="vpn">Tailscale Serve</option></select></label>
  <p id="connectionHelp">Paste the remote URL from Home Assistant Cloud. No port forwarding or VPN is needed.</p>
@@ -1962,7 +2051,7 @@ function settings() {
  ${row("Artwork", "All 17 vehicle models", btn("tab-Gallery", "Browse ›"))}
  </section>`
  }
- <p>OctaDrive Alpha ${inAndroid ? 10 : 6} · Independent companion</p>`;
+ <p>OctaDrive Alpha ${inAndroid ? 11 : 7} · Independent companion</p>`;
 }
 function gallery(c) {
   return `<div class="bar">${btn("tab-Account", "‹ Account")}<h2>Car appearance</h2></div>
@@ -2103,6 +2192,7 @@ function sampleBanner() {
   return `<div class="sample">${label} ${action}</div>`;
 }
 function render() {
+  if (tab!=="Inbox" || !auth || !hosted || sample || !liveCars[garage.active]?.inboxAvailable || inboxView?.target!==liveCars[garage.active]?.target) inboxView=null;
   if (hosted && !auth) {
     $("screen").innerHTML = '<div class="login"><h1>OctaDrive</h1><p>'+escapeText(location.host)+'</p>'+settings()+'</div>';
     return;
@@ -2136,6 +2226,9 @@ function render() {
     Home: () => home(c),
     Garage: () => carPicker(labels),
     Vehicle: () => statusScreen(c, labels),
+    Pressures: () => pressureHistory(),
+    Inbox: () => inboxScreen(),
+    Support: () => vehicleSupport(),
     Equipment: () => btn("tab-Vehicle","‹ Vehicle") + vehicleView(c),
     Key: () => btn("tab-Home","‹ Home") + "<section><h2>Bluetooth digital key</h2><p>Keyless start requires a compatible MG, an enrolled physical phone and setup inside the parked car. Use MG iSMART to check availability. Home Assistant and MEmu cannot act as your key.</p></section>",
     Location: () => vehicleLocation(),
@@ -2203,7 +2296,7 @@ function statusScreen(c, labels) {
     group==="Doors"?fields.Doors.slice(4):fields[group];
   const value=key=>{
     if (!hosted) {
-      if (key?.startsWith("tyre")) return libraryPrefs().pressure===0 ? "2.5 bar" : pressureText(2.5);
+      if (key?.startsWith("tyre")) return pressureText(2.5);
       if (/Door$|Window$|^boot$/.test(key)) return "Closed";
       if (key==="outside") return "5 °C";
       if (fields.Lights.includes(key)) return "Off";
@@ -2231,6 +2324,7 @@ function statusScreen(c, labels) {
     <div><h1>${group==="Doors"?"Doors & locks":group}</h1><section class="doors">
     ${fields[group].map(k=>'<div class="row">'+icon(k==="locked"?"Lock":group==="Windows"?"Window":group==="Doors"?"Door":group==="Interior"?"Cabin":group)+
     '<div>'+(readingLabels[k]||"Parking brake").replace(/ (door|window)$/,"")+'</div><span>'+value(k)+'</span></div>').join("")}</section>
+    ${group==="Tyres" && hosted && !sample ? linkTo("Pressures","Pressure history","Tyres"):""}
     ${group==="Doors"?"<p>Check the parking brake at the vehicle.</p>":""}
     <section>${linkTo("Doors","More car controls","Key")}${linkTo("Equipment","Vehicle & equipment")}${linkTo("Summary","All reported data","Activity")}${linkTo("Location","Vehicle location","Range")}
     ${group === "Windows" && data?.commands?.includes("close_windows") ? btn("remote-close_windows","Close door windows") : ""}</section>
@@ -2362,6 +2456,7 @@ function accountScreen(c,labels) {
   ${available?'<div class="quickLinks">'+[["Doors","Key","Controls"],["Plan","Charging","Charger"],["Costs","Activity","Costs"],["Preferences","Settings","Settings"]].map(([t,i,label])=>'<button data-action="tab-'+t+'">'+icon(i)+'<small>'+label+'</small></button>').join("")+'</div>':""}
   <div id="features">${available ?
     linkTo("Doors","More car controls","Key")+linkTo("Gallery","Car appearance","Paint")+
+    (hosted && !sample ? linkTo("Inbox","MG inbox","Activity")+linkTo("Support","Vehicle support","Vehicle"):"")+
     linkTo("Summary","Vehicle readings & alerts","Activity")+linkTo("Preferences","App appearance, units & privacy","Settings")+
     (inAndroid&&hosted&&!sample?linkTo("Reminders","Notifications & phone reminders","Activity"):"")+
     linkTo("Schedule","Charging schedule","Activity")+linkTo("Plan","Home charger & tariff","Home")+
@@ -2384,7 +2479,7 @@ function climateOverview(c) {
   return `<div class="bar">${btn("tab-Home","‹ Home")}<h1>Climate</h1></div>
   <div class="${image?"split":""}">${image?`<div class="cabin" style="align-self:center">
   ${image}
-  ${[["Defrost",50,23],["AC",50,39],["Wheel",left?22:78,41],[left?"Driver":"Passenger",25,57],[left?"Passenger":"Driver",76,57],["Rear",50,82]].map(([name,x,y])=>`<button style="left:${x}%;top:${y}%;padding:6px" aria-label="${name}" data-action="climateZone-${name}" class="${(name==="AC"?c.air||c.fan:name==="Wheel"?c.features.wheel:name==="Rear"?c.features.rear:name==="Defrost"?c.features.windscreen:x<50?c.features.seatleft:c.features.seatright)?"on":""}">${icon(name==="AC"?"Fan":name==="Wheel"?"Wheel":name==="Passenger"||name==="Driver"?"Seat":"Defrost")}</button>`).join("")}</div>`:""}
+  ${[["Defrost",50,23],["AC",50,39],["Wheel",left?22:78,41],[left?"Driver":"Passenger",25,57],[left?"Passenger":"Driver",76,57],["Rear",50,82]].filter(([name])=>name!=="Wheel" || !hosted || commandAllowed(liveCars[garage.active],"wheel_on")).map(([name,x,y])=>`<button style="left:${x}%;top:${y}%;padding:6px" aria-label="${name}" data-action="climateZone-${name}" class="${(name==="AC"?c.air||c.fan:name==="Wheel"?c.features.wheel:name==="Rear"?c.features.rear:name==="Defrost"?c.features.windscreen:x<50?c.features.seatleft:c.features.seatright)?"on":""}">${icon(name==="AC"?"Fan":name==="Wheel"?"Wheel":name==="Passenger"||name==="Driver"?"Seat":"Defrost")}</button>`).join("")}</div>`:""}
   <div><h2>${catalogue[c.art]?.[0] ?? c.model} · Climate</h2>
   ${reason?"<p>"+escapeText(reason)+"</p>"+btn("tab-Manage","Manage profiles"):""}
   <div class="bar"><div><span class="percent">${inside}</span><small>Inside</small></div><div>☁ ${outside}<small>Outside</small></div></div>
@@ -2636,6 +2731,7 @@ $("screen").onclick = (e) => {
   let error;
   if (inAndroid && key==="tryPreview") return previewGarage();
   if (inAndroid && key==="resumeGarage") return nativeResume();
+  if (key === "inbox") return loadInbox(arg);
   if (key === "tab") {
     tab = arg;
     window.scrollTo(0, 0);

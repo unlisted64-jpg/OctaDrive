@@ -247,7 +247,66 @@ class OctaDriveGarage extends HTMLElement {
         };
       }
     }
-    if (car.owner) this.accountPanel(section, car, add);
+    if (car.owner) {
+      const error = {
+        save_failed:"Connected for this session only. Home Assistant could not save your MG login.",
+        remove_failed:"Could not remove the saved login. Check your Home Assistant storage before restarting.",
+        restore_failed:"Home Assistant could not restore your MG login. Please reconnect.",
+      }[car.loginError];
+      if (error) add(section,"p",error);
+      if (car.remembered || car.loginError === "remove_failed") {
+        add(section,"p","MG login saved on this Home Assistant.");
+        add(section,"button","Forget saved login").onclick=async()=>{
+          if (!window.confirm("Remove the saved MG login? This leaves any active connection running until disconnect or restart.")) return;
+          try {
+            if ((await this.post({action:"forget"})).status!=="forgotten") throw Error();
+            await this.refresh();
+          } catch { window.alert("Could not confirm removal. Check the connection and storage."); }
+        };
+      }
+      this.accountPanel(section, car, add);
+      if (car.deviceManagement)
+        add(section,"button","Signed-in Android devices").onclick=()=>this.devices(section,add);
+    }
+  }
+
+  async devices(section,add) {
+    if (this.editing) return;
+    this.editing=true;
+    const seq=++this.sequence;
+    section.replaceChildren();
+    const close=()=>{
+      if (this.sequence!==seq) return;
+      this.editing=false;
+      this.refresh();
+    };
+    add(section,"button","Back to profile").onclick=close;
+    add(section,"h3","Your Android sign-ins");
+    try {
+      const result=await this.post({action:"devices"});
+      if (seq!==this.sequence) return;
+      if (result.status!=="ok") throw Error();
+      if (!result.devices.length) add(section,"p","No Android app sessions on this account.");
+      for (const device of result.devices) {
+        const label="Android · signed in "+new Date(device.created).toLocaleString("en-GB");
+        add(section,"p",label+(device.current?" · This device":"")+(device.primary?" · MG connection":""));
+        if (device.last) add(section,"small","Last token renewal "+new Date(device.last).toLocaleString("en-GB"));
+        if (device.current) continue;
+        const button=add(section,"button","Sign out device");
+        button.onclick=async()=>{
+          if (seq!==this.sequence || !window.confirm(label+"\nSign out this device? "+
+            (device.primary?"This also disconnects MG and forgets its saved login. ":"")+
+            "Local records and reminders are cleared when the app detects sign-out.")) return;
+          button.disabled=true;
+          try {
+            const reply=await this.post({action:"sign_out_device",device:device.id,confirm:true});
+            if (reply.status!=="signed_out") throw Error();
+            window.alert("Device signed out. Offline devices update when they reconnect.");
+          } catch { window.alert("Sign-out could not be confirmed. Reopen the device list to check."); }
+          close();
+        };
+      }
+    } catch { add(section,"p","Cannot list Android sign-ins. Check your connection and reopen this list."); }
   }
 
   accountPanel(section, car, add) {
@@ -282,6 +341,7 @@ class OctaDriveGarage extends HTMLElement {
               invalid: "Check your email, password and optional VIN ending.",
               choose: "More than one car found. Enter the last six VIN characters.",
               missing: "No matching vehicle found on this account.",
+              remove_failed: "Could not remove saved login. Check Home Assistant storage.",
             }[status] || "Could not read MG data. Check account and EU service availability.";
         } catch {
           message.textContent = "Check the secure Home Assistant connection.";
@@ -293,12 +353,12 @@ class OctaDriveGarage extends HTMLElement {
         this.refresh();
       };
       if (car.connection !== "disconnected") {
-        if (!window.confirm("Disconnect MG for "+car.model+"? This stops background updates until you reconnect.")) return cancel();
+        if (!window.confirm("Disconnect MG for "+car.model+"? This forgets any saved MG login and stops background updates until you reconnect.")) return cancel();
         await submit({ action: "disconnect" });
         return;
       }
       message.textContent =
-        "Home Assistant will sign you in to MG. This may sign you out of iSMART. You’ll need to sign in again after a restart.";
+        "Home Assistant will sign you in to MG. This may sign you out of iSMART.";
       const input = (label, type) => {
         const field = add(section, "input");
         field.type = type;
@@ -312,12 +372,22 @@ class OctaDriveGarage extends HTMLElement {
       const suffix = car.driverOnly
         ? null
         : input("Last 6 VIN characters if multiple cars", "text");
+      let remember;
+      if (typeof car.remembered==="boolean") {
+        const label=add(section,"label");
+        remember=add(label,"input");
+        remember.type="checkbox";
+        remember.checked=false;
+        add(label,"span","Remember MG login after restarts and updates");
+        add(section,"small","Stores encrypted MG credentials and a separate key on Home Assistant. Anyone with the entire configuration or a decrypted backup can recover them. Disconnect to forget.");
+      }
       add(section, "button", "Sign in to MG").onclick = () => {
         const data = {
           action: "connect",
           email: email.value.trim(),
           password: password.value,
           suffix: suffix?.value.trim() || "",
+          remember: remember?.checked===true,
         };
         password.value = "";
         submit(data);
@@ -336,7 +406,8 @@ class OctaDriveGarage extends HTMLElement {
       if (door === "pause" || door === "resume") {
         if (
           !window.confirm(
-            "Clear shared permissions and " + door + " controls for " + car.model + "?",
+              "Clear shared permissions and " + door + " controls for " + car.model + "?"+
+              (door==="pause" && car.remembered ? " This also forgets the saved MG login." : ""),
           )
         )
           return;
@@ -457,6 +528,8 @@ class OctaDriveGarage extends HTMLElement {
       input {box-sizing:border-box; display:block; width:100%; color:inherit;
         font:inherit; padding:12px; margin:8px 0; background:transparent;
         border:1px solid var(--divider-color); border-radius:8px}
+      label {display:flex;align-items:center;gap:10px;margin:12px 0}
+      input[type=checkbox] {width:20px;height:20px;flex:none;accent-color:var(--primary-color)}
     `,
     );
     const panel = add(root, "ha-card");
@@ -477,7 +550,7 @@ class OctaDriveGarage extends HTMLElement {
           new Date(fix.updated).toLocaleString("en-GB") : "MG did not report a dated GPS fix.");
         place.setAttribute("data-expiry",String(details.expires));
       }
-      const units={outside:" °C",voltage:" V",odometer:" km",journeyKm:" km",todayKm:" km",sinceChargeKm:" km",
+      const units={outside:" °C",voltage:" V",
         chargeTarget:"%",packCurrent:" A",packPower:" kW",packVoltage:" V",chargeMinutes:" min"};
       const extra = Object.fromEntries(Object.entries(car.readings || {}).filter(
         ([key])=>!details?.readings?.[key] && !charging?.readings?.[key]
@@ -492,7 +565,9 @@ class OctaDriveGarage extends HTMLElement {
           add(row,"span",name[0].toUpperCase()+name.slice(1));
           const value=typeof item.value==="boolean" ?
             (/Door$|Window$|^(bonnet|boot|sunroof)$/.test(key)?(item.value?"Open":"Closed"):(item.value?"Yes":"No")) :
-            item.value+(key.startsWith("tyre")?" bar":units[key]||"");
+            Number.isFinite(item.value) && key.startsWith("tyre") ? Math.round(item.value*14.5038)+" psi" :
+            Number.isFinite(item.value) && (key==="odometer" || key.endsWith("Km")) ? (item.value/1.609344).toFixed(1)+" mi" :
+            item.value+(units[key]||"");
           const cell=add(row,"strong",value);
           add(cell,"small",(data.timeSource==="retrieved"?"Retrieved ":"")+new Date(item.updated).toLocaleString("en-GB"));
         }
