@@ -2,11 +2,11 @@
 
 OctaDrive puts your MG vehicles on one Home Assistant dashboard. Each driver signs in with their own MG iSMART account and chooses who can see their car. Sharing a battery reading doesn’t give anyone a key.
 
-[Install on Home Assistant OS](HOME_ASSISTANT.md) · [Set up shared door access](HOME_ASSISTANT.md#sharing-the-mg4-and-im6)
+[Install on Home Assistant OS](HOME_ASSISTANT.md) · [Set up shared vehicle access](HOME_ASSISTANT.md#sharing-the-mg4-and-im6)
 
 ## Sign in through Home Assistant Cloud
 
-1. Install or redownload OctaDrive from `main` in HACS and restart Home Assistant. Check that the installed manifest says `0.3.0a5`.
+1. Install or redownload OctaDrive from `main` in HACS and restart Home Assistant. Check that the installed manifest says `0.3.0a6`.
 2. In **Settings → Devices & services → Add integration → OctaDrive**, choose **Demo garage** to test without an MG account. If you already have a direct profile you can keep it.
 3. Enable remote access in Home Assistant Cloud. Copy your HTTPS remote URL and append `/octadrive/app.html`. Open it directly in a browser and choose **Sign in with Home Assistant**. The Android preview also accepts the base address from Cloud.
 4. Use your own Home Assistant account. A demo-only installation opens the demo garage. With a direct profile, open **Account → Manage profiles** to connect MG iSMART separately.
@@ -17,17 +17,19 @@ The companion page keeps access tokens in memory. Signing out revokes its sessio
 
 ## Install with HACS
 
-**0.3.0a5 is an alpha build.** Back up Home Assistant first. Use Home Assistant 2026.12 or later with HTTPS.
+**0.3.0a6 is an alpha build.** Back up Home Assistant first. Use Home Assistant 2026.12 or later with HTTPS.
 
 In HACS, open **Custom repositories**, add `https://github.com/unlisted64-jpg/OctaDrive` as an **Integration**, then download **OctaDrive (Alpha)**. Restart Home Assistant and add OctaDrive under **Devices & services**. The [setup guide](HOME_ASSISTANT.md) explains how to add the bundled dashboard card.
 
-If you already have the dashboard card, edit its existing JavaScript resource to `/octadrive/octadrive-card.js?v=0.3.0a5` and reload the dashboard. After a restart, reconnect MG iSMART on the device you use for controls.
+If you already have the dashboard card, edit its existing JavaScript resource to `/octadrive/octadrive-card.js?v=0.3.0a6` and reload the dashboard. After a restart, reconnect MG iSMART on the device you use for controls.
 
 ## Controls and history
 
 In the Android app, sign in and open **Account → Manage profiles**. Connect the MG account that owns the car. **Vehicle → Read cabin and location** and **Charging → Read charging details** are separate requests that can wake the car. The normal refresh only checks the last saved report. Vehicle equipment and MG account permissions determine what works.
 
-Verified owners can confirm a lock or unlock on their own car. Shared drivers need MG authorisation and a door grant. Climate and window closing depend on the specific car and MG account. Remote start and window locking are unavailable.
+If Android says that MG is connected in another session, choose **Get pairing code** where you connected MG. Open **Account → Manage profiles → Enter pairing code** in the app with the same Home Assistant user. This links one other device for up to 24 hours. Never send the code to another driver.
+
+For separate accounts, each driver needs their own Home Assistant user and MG iSMART login. The owner can grant **Doors only** or **All supported controls, reports and location** for up to 24 hours. The second choice includes unlocking and precise location. MG must authorise the driver for the selected vehicle. Each owner chooses independently. [Follow the sharing instructions](HOME_ASSISTANT.md#sharing-the-mg4-and-im6). Bluetooth digital keys, remote start and window locking are unavailable.
 
 To collect charging and distance observations when your phone is closed, open the direct profile in **Settings → Devices & services → OctaDrive → Configure**. Enable background history, reconnect MG after the profile reloads and check **Charging → Charging insights**. Home Assistant checks saved reports every ten minutes while connected and stores the latest 200 observations for up to 90 days. It does not record your route.
 

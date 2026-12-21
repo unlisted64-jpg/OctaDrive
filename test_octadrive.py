@@ -22,7 +22,11 @@ def test_history_records_only_newer_reports_and_ignores_odometer_resets():
         stamp = f"2026-01-01T00:{minute:02d}:00+00:00"
         return {
             field: {"value": value, "updated": stamp}
-            for field, value in (("charging", charging), ("odometer", km), ("battery", battery))
+            for field, value in (
+                ("charging", charging),
+                ("odometer", km),
+                ("battery", battery),
+            )
         }
 
     now = 1767227400
@@ -166,7 +170,9 @@ async def test_reject_insecure_and_unauthorized_requests(secure, active, system)
 )
 def test_reading(key, eid, value, unit, expected):
     assert (
-        reading(key, State(eid, value, {"unit_of_measurement": unit, "device_class": "lock"}))
+        reading(
+            key, State(eid, value, {"unit_of_measurement": unit, "device_class": "lock"})
+        )
         == expected
     )
 
@@ -305,7 +311,9 @@ def test_invalid_cache():
     raw = {"extendedData1": 255, "extendedData2": 2, "fuelRangeElec": 65535}
     assert direct.cached_readings(NS(statusTime=1700000000, basicVehicleStatus=raw)) == {}
     assert (
-        direct.cached_readings(NS(statusTime=None, basicVehicleStatus={"extendedData1": 50}))
+        direct.cached_readings(
+            NS(statusTime=None, basicVehicleStatus={"extendedData1": 50})
+        )
         == {}
     )
 
@@ -327,7 +335,9 @@ async def test_client_contract_without_network(setup, monkeypatch, caplog):
 
     async def send(self, request):
         calls.append((request.url.scheme, request.url.host, request.url.path))
-        return httpx.Response(200, request=request, json={"code": 0, "data": replies.pop(0)})
+        return httpx.Response(
+            200, request=request, json={"code": 0, "data": replies.pop(0)}
+        )
 
     monkeypatch.setattr(SaicApiClient, "send", send)
     hass, _, _ = setup
@@ -381,13 +391,17 @@ async def test_door_grant_and_revocation(simulated):
     req.get = {od.KEY_HASS_USER: first, od.KEY_HASS_REFRESH_TOKEN_ID: first.id}.get
     profile = json.loads((await view.get(req)).body)[0]
     assert profile["recordedHistory"][0]["km"] == 2.5
-    assert "recordedHistory" not in json.loads((await view.get(request(hass, second))).body)[0]
+    assert (
+        "recordedHistory" not in json.loads((await view.get(request(hass, second))).body)[0]
+    )
     grant = {"target": profile["target"], "driver": profile["drivers"][1]["key"]}
     door = {"target": profile["target"], "door": "unlock"}
     assert (await post(second, "prepare", **door))["status"] == "denied"
     assert (await post(second, "grant", **grant))["status"] == "denied"
     assert (await post(first, "grant", **grant))["status"] == "updated"
-    assert (await post(second, "prepare", browser="different", **door))["status"] == "denied"
+    assert (await post(second, "prepare", browser="different", **door))[
+        "status"
+    ] == "denied"
     assert (await post(second, "prepare", target=car.handle, door="start"))[
         "status"
     ] == "denied"
@@ -439,7 +453,7 @@ async def test_hacs_package(setup):
     manifest = json.loads((component / "manifest.json").read_text())
     assert manifest["domain"] == component.name
     assert hacs["name"] == manifest["name"]
-    assert manifest["version"] == "0.3.0a5"
+    assert manifest["version"] == "0.3.0a6"
     assert manifest["issue_tracker"].endswith("/issues")
     assert (component / "brand/icon.png").read_bytes().startswith(b"\x89PNG")
     hass, _, _ = setup
@@ -582,3 +596,45 @@ async def test_expired_grant_stops_pending_unlock(simulated):
     car.grant_expiry["first"] = 0
     assert (await send("confirm", door="unlock", nonce=nonce))["status"] == "denied"
     await car.close()
+
+
+@pytest.mark.asyncio
+async def test_pairing_is_bound_to_the_request_user_and_configured_viewers(simulated):
+    hass, people = simulated
+    await od.async_setup(hass, {})
+    view = od.GarageView()
+    first, second, excluded = people
+
+    async def post(person, browser, **kwargs):
+        req = request(hass, person, **kwargs)
+        req.get = {od.KEY_HASS_USER: person, od.KEY_HASS_REFRESH_TOKEN_ID: browser}.get
+        return json.loads((await view.post(req)).body)
+
+    for i, person in enumerate([first, second]):
+        data = {"owner": person.id, "viewers": [person.id, excluded.id], "model": MODELS[i]}
+        await od.async_setup_entry(
+            hass,
+            NS(
+                entry_id=person.id,
+                data=data,
+                async_on_unload=Mock(),
+                options={"viewers": [second.id]},
+            ),
+        )
+        assert (await post(person, "dashboard", **LOGIN))["status"] == "connected"
+
+    assert not json.loads((await view.get(request(hass, excluded))).body)
+    first_session = hass.data["octadrive_sessions"][first.id]
+    code = (await post(first, "dashboard", action="pair_code"))["code"]
+    for who, expected in [(second, "denied"), (first, "updated"), (first, "denied")]:
+        result = await post(who, "android", action="pair_device", code=code)
+        assert result["status"] == expected
+    req = request(hass, first)
+    req.get = {od.KEY_HASS_USER: first, od.KEY_HASS_REFRESH_TOKEN_ID: "android"}.get
+    car = json.loads((await view.get(req)).body)[0]
+    assert car["pairMode"] == "paired" and car["doors"]
+    assert "drivers" not in car and "browser" not in car
+    assert car["target"] == first_session.handle
+    assert (await post(first, "dashboard", action="unpair"))["status"] == "updated"
+    car = json.loads((await view.get(req)).body)[0]
+    assert car["pairMode"] == "enter" and "target" not in car
