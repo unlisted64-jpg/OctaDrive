@@ -67,7 +67,7 @@ async def test_owner_actions_require_matching_session_and_single_use_confirmatio
             return_value=NS(vinList=[NS(vin="synthetic", isSubaccount=False)])
         ),
         lock_vehicle=AsyncMock(return_value=NS(failureType=0)),
-        control_climate=AsyncMock(return_value=NS(failureType=0)),
+        start_ac=AsyncMock(return_value=NS(failureType=0)),
         control_door_windows=AsyncMock(return_value=NS(failureType=0)),
     )
     owner.owner_verified = True
@@ -93,9 +93,7 @@ async def test_owner_actions_require_matching_session_and_single_use_confirmatio
         assert (await send("confirm", action, nonce=nonce))["status"] == "denied"
         owner.next_action = 0
     owner.api.lock_vehicle.assert_awaited_once_with("synthetic")
-    owner.api.control_climate.assert_awaited_once_with(
-        "synthetic", fan_speed=2, ac_on=True, temperature_idx=8
-    )
+    owner.api.start_ac.assert_awaited_once_with("synthetic", temperature_idx=8)
     owner.api.control_door_windows.assert_awaited_once_with(
         "synthetic", action=DoorWindowsAction.CLOSE
     )
@@ -252,7 +250,7 @@ def connected_owner():
     owner.api = NS(
         is_logged_in=True,
         vehicle_list=AsyncMock(return_value=NS(vinList=[vehicle])),
-        control_climate=AsyncMock(return_value=NS(failureType=0)),
+        start_ac=AsyncMock(return_value=NS(failureType=0)),
         control_heated_seat=AsyncMock(return_value=NS(failureType=0)),
         control_find_my_car=AsyncMock(return_value=NS(failureType=0)),
         control_battery_heating=AsyncMock(return_value=NS()),
@@ -308,15 +306,13 @@ async def test_new_commands_bind_nonce_to_the_selected_value_and_side(connected_
     nonce = (await send("prepare", "ac_20"))["nonce"]
     assert (await send("confirm", "ac_25", nonce))["status"] == "denied"
     assert (await send("confirm", "ac_20", nonce))["status"] == "denied"
-    owner.api.control_climate.assert_not_awaited()
+    owner.api.start_ac.assert_not_awaited()
     for command in ("ac_19", "target_90", "seat_right_2", "flash_lights"):
         owner.next_action = 0
         nonce = (await send("prepare", command))["nonce"]
         assert (await send("confirm", command, nonce))["status"] == "submitted"
         assert (await send("confirm", command, nonce))["status"] == "denied"
-    owner.api.control_climate.assert_awaited_once_with(
-        owner.vin, fan_speed=2, ac_on=True, temperature_idx=5
-    )
+    owner.api.start_ac.assert_awaited_once_with(owner.vin, temperature_idx=5)
     owner.api.set_target_battery_soc.assert_awaited_once_with(
         owner.vin, target_soc=TargetBatteryCode.P_90
     )
@@ -379,7 +375,9 @@ async def test_sdk_payloads_do_not_change_other_seat_current_limit_or_sound_horn
     for action in ("seat_left_3", "flash_lights", "target_80"):
         method, kwargs = commands[action]
         await getattr(SaicApi, method)(sdk, owner.vin, **kwargs)
-    seat, lights = [call.args[0] for call in sdk.send_vehicle_control_command.await_args_list]
+    seat, lights = [
+        call.args[0] for call in sdk.send_vehicle_control_command.await_args_list
+    ]
     assert [(p.paramId, p.paramValue) for p in seat.rvcParams] == [(17, "Aw==")]
     values = {p.paramId: p.paramValue for p in lights.rvcParams}
     assert values[2] == "AA==" and values[3] == "AQ=="
@@ -461,3 +459,145 @@ def test_unverified_role_never_enables_controls(connected_owner, role, reason):
     add_door_controls(shared, owner, owner, profile, "guest", "current", {})
     assert not shared
 
+
+@pytest.mark.asyncio
+async def test_pairing_one_time_expiry_and_primary_only_admin(connected_owner):
+    from custom_components.octadrive.access import pair_device, personal
+
+    owner, _, profile, send = connected_owner
+
+    def pair(browser, action, **fields):
+        return pair_device(owner, browser, dict(action=action, **fields))
+
+    assert pair("other", "pair_code")["status"] == "denied"
+    first = pair("current", "pair_code")["code"]
+    assert len(first) == 10
+    assert pair("other", "pair_device", code="bad")["status"] == "denied"
+    assert pair("other", "pair_device", code=first)["status"] == "denied"
+    code = pair("current", "pair_code")["code"]
+    owner.pairing = (code, 0)
+    assert pair("other", "pair_device", code=code)["status"] == "denied"
+    code = pair("current", "pair_code")["code"]
+    assert pair("other", "pair_device", code=code)["status"] == "updated"
+    assert pair("third", "pair_device", code=code)["status"] == "denied"
+    assert personal(owner, "other") and not personal(owner, "third")
+    car = {}
+    add_door_controls(car, owner, owner, profile, "owner", "other", {})
+    assert car["pairMode"] == "paired"
+    assert "read_details" in car["commands"] and "drivers" not in car
+
+    async def paired(action, **params):
+        return await handle_door_request(
+            dict(action=action, target=owner.handle, **params),
+            owner,
+            owner,
+            profile,
+            "owner",
+            "other",
+        )
+
+    assert (await paired("grant", driver=viewer_key(owner, "guest")))["status"] == "denied"
+    nonce = (await send("prepare", "start_ac"))["nonce"]
+    assert (await paired("confirm", door="start_ac", nonce=nonce))["status"] == "denied"
+    nonce = (await paired("prepare", door="start_ac"))["nonce"]
+    assert pair("current", "unpair")["status"] == "updated"
+    assert (await paired("confirm", door="start_ac", nonce=nonce))["status"] == "denied"
+    owner.api.start_ac.assert_not_awaited()
+    owner.companion = ("other", 0)
+    assert not personal(owner, "other")
+
+
+@pytest.mark.asyncio
+async def test_vehicle_grant_uses_the_guests_mg_account_and_vin(connected_owner):
+    owner, _, profile, send = connected_owner
+    guest = DriverSession(None, driver_only=True)
+    guest.browser = "current"
+    driver = viewer_key(owner, "guest")
+    shared = VinInfo(vin=owner.vin, isSubaccount=True, series="EH32")
+    guest.api = NS(
+        is_logged_in=True,
+        vehicle_list=AsyncMock(return_value=NS(vinList=[shared])),
+        start_ac=AsyncMock(return_value=NS(failureType=0)),
+        get_vehicle_status=AsyncMock(
+            return_value=VehicleStatusResp(
+                statusTime=1700000000,
+                basicVehicleStatus=BasicVehicleStatus(interiorTemperature=17),
+            )
+        ),
+    )
+    assert (await send("grant", driver=driver, scope="admin"))["status"] == "denied"
+    assert (await send("grant", driver=driver, scope="vehicle", minutes=15))[
+        "status"
+    ] == "updated"
+    car = {}
+    add_door_controls(car, owner, guest, profile, "guest", "current", {})
+    assert car["access"] == "vehicle" and "drivers" not in car
+    assert "ac_22" in car["commands"] and "read_details" in car["commands"]
+    assert (await send("grant", actor=guest, driver=driver, scope="vehicle"))[
+        "status"
+    ] == "denied"
+    assert (await send("prepare", "keyless_start", actor=guest))["status"] == "denied"
+
+    async def request(command):
+        owner.next_action = guest.next_action = 0
+        nonce = (await send("prepare", command, actor=guest))["nonce"]
+        return await send("confirm", command, nonce, actor=guest)
+
+    shared.vin = "different"
+    assert (await request("ac_22"))["status"] == "mg_access"
+    shared.vin = owner.vin
+    shared.isSubaccount = False
+    assert (await request("ac_22"))["status"] == "mg_access"
+    shared.isSubaccount = True
+    assert (await request("ac_22"))["status"] == "submitted"
+    guest.api.start_ac.assert_awaited_once_with(owner.vin, temperature_idx=8)
+    owner.api.start_ac.assert_not_awaited()
+    result = await request("read_details")
+    assert result["readings"]["cabin"]["value"] == 17
+    owner.api.get_vehicle_status.assert_not_awaited()
+    nonce = (await send("prepare", "ac_22", actor=guest))["nonce"]
+    await send("grant", driver=driver, scope="doors")
+    assert (await send("confirm", "ac_22", nonce, actor=guest))["status"] == "denied"
+    assert (await send("prepare", "read_details", actor=guest))["status"] == "denied"
+    assert not owner.full_access
+
+
+@pytest.mark.asyncio
+async def test_cached_detail_fields_stay_out_of_shared_and_sensor_data(connected_owner):
+    owner, _, _, _ = connected_owner
+    owner.api.get_vehicle_status_cached = AsyncMock(
+        return_value=VehicleStatusCacheResp(
+            basicVehicleStatus={
+                "mileage": 200,
+                "frontLeftTyrePressure": 61,
+                "driverWindow": 0,
+                "handBrake": 1,
+                "passengerDoor": 1,
+                "mainBeamStatus": 0,
+                "unknown": 1,
+            },
+            gpsPosition={"latitude": 123},
+            statusTime=1700000000,
+        )
+    )
+    await owner._read()
+    data = {"model": "MG4"}
+    report = await owner.snapshot(data, True)
+    assert report["readings"]["tyreFrontLeft"]["value"] == 2.44
+    assert report["readings"]["driverWindow"]["value"] is False
+    assert report["readings"]["parkingBrake"]["value"] is True
+    assert report["readings"]["passengerDoor"]["value"] is True
+    assert report["readings"]["mainBeam"]["value"] is False
+    assert "location" not in report and "unknown" not in report["readings"]
+    assert not (await owner.snapshot(data, False))["readings"]
+    owner.api.get_vehicle_status.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_ac_uses_sdk_start_preset_without_extra_override():
+    sdk = NS(control_climate=AsyncMock())
+    method, params = owner_commands({"ac_temperature"})["ac_22"]
+    await getattr(SaicApi, method)(sdk, "synthetic", **params)
+    sdk.control_climate.assert_awaited_once_with(
+        "synthetic", fan_speed=2, ac_on=None, temperature_idx=8
+    )
