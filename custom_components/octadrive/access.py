@@ -1,4 +1,4 @@
-"""Owner controls and delegated doors. Each caller uses their own MG session."""
+"""Owner controls and time-limited sharing. Each driver uses their own MG session."""
 
 import asyncio
 import hashlib
@@ -21,10 +21,7 @@ from .direct import PRIVATE_REQUEST, charge_details, live_details, vehicle_capab
 ACTIONS = ("lock", "unlock")
 REPORTS = {"read_details": live_details, "read_charge": charge_details}
 OWNER_COMMANDS = {
-    "start_ac": (
-        "control_climate",
-        {"fan_speed": 2, "ac_on": True, "temperature_idx": 8},
-    ),
+    "start_ac": ("start_ac", {"temperature_idx": 8}),
     "stop_ac": ("stop_ac", {}),
     "ventilate": ("start_ac_blowing", {}),
     "defrost": ("start_front_defrost", {}),
@@ -42,7 +39,11 @@ OWNER_COMMANDS = {
     ),
     "schedule_off": (
         "set_schedule_charging",
-        {"mode": ScheduledChargingMode.DISABLED, "start_time": time.min, "end_time": time.min},
+        {
+            "mode": ScheduledChargingMode.DISABLED,
+            "start_time": time.min,
+            "end_time": time.min,
+        },
     ),
     **{
         f"current_{name}": (
@@ -72,8 +73,8 @@ def owner_commands(capabilities):
         # MG4 EH32 and MZS3E both use index 8 for 22 °C.
         for temp in range(17, 29):
             commands[f"ac_{temp}"] = (
-                "control_climate",
-                {"fan_speed": 2, "ac_on": True, "temperature_idx": temp - 14},
+                "start_ac",
+                {"temperature_idx": temp - 14},
             )
     if "charge_target" in capabilities:
         for percent in range(40, 101, 10):
@@ -115,6 +116,7 @@ class DoorRequest:
     nonce: str
     expires: float
     grant: str
+    browser: str
     owner: bool = False
     window: tuple[time, time] | None = None
 
@@ -139,7 +141,48 @@ def available(session):
 
 
 def personal(actor, browser):
-    return bool(browser and available(actor) and actor.browser == browser)
+    return bool(
+        browser
+        and available(actor)
+        and (
+            actor.browser == browser
+            or (
+                actor.companion
+                and actor.companion[0] == browser
+                and monotonic() < actor.companion[1]
+            )
+        )
+    )
+
+
+def pair_device(session, browser, payload):
+    """Pair one additional HA session of this same user, without a second MG login."""
+    denied = {"status": "denied"}
+    if not browser or not available(session) or not session.browser or session.paused:
+        return denied
+    primary = session.browser == browser
+    operation = payload.get("action")
+    if primary and operation == "pair_code":
+        code = f"{secrets.randbelow(10**10):010d}"
+        session.pairing = (code, monotonic() + 120)
+        return {"status": "pair_code", "code": code}
+    if primary and operation == "unpair":
+        session.pairing = session.companion = session.challenge = None
+        return {"status": "updated"}
+    if not primary and operation == "pair_device":
+        pending, session.pairing = session.pairing, None
+        code = payload.get("code")
+        if (
+            pending
+            and monotonic() < pending[1]
+            and isinstance(code, str)
+            and re.fullmatch(r"[0-9]{10}", code)
+            and secrets.compare_digest(pending[0], code)
+        ):
+            session.companion = (browser, monotonic() + 86400)
+            session.challenge = None
+            return {"status": "updated"}
+    return denied
 
 
 def authorized(actor, target, uid, browser):
@@ -160,6 +203,19 @@ def viewer_key(target, uid):
 
 def add_door_controls(car, target, actor, data, uid, browser, users):
     """Expose only labels and opaque handles. Never send VINs or session IDs."""
+    if (
+        actor is target
+        and uid == data["owner"]
+        and browser
+        and target.browser
+        and available(target)
+        and not target.paused
+    ):
+        if target.browser == browser:
+            car["pairMode"] = "primary"
+            car["paired"] = bool(target.companion and monotonic() < target.companion[1])
+        else:
+            car["pairMode"] = "paired" if personal(target, browser) else "enter"
     if target.driver_only:
         car["driverOnly"] = True
         return
@@ -181,16 +237,20 @@ def add_door_controls(car, target, actor, data, uid, browser, users):
         return
     if data["owner"] == uid and not personal(target, browser):
         car["controlReason"] = (
-            "MG is connected in another Home Assistant session. Reconnect MG from this device to enable controls."
+            "MG is connected in another Home Assistant session. In Manage profiles, "
+            "pair this device with the session that connected MG."
         )
-    if data["owner"] == uid and personal(target, browser):
+    own = actor is target and data["owner"] == uid and personal(target, browser)
+    shared = actor is not target and authorized(actor, target, uid, browser)
+    if own or (shared and uid in target.full_access):
         car["paused"] = target.paused
         if not target.paused:
             car["commands"] = [
                 key
                 for key, (method, _) in owner_commands(target.capabilities).items()
-                if callable(getattr(target.api, method, None))
+                if callable(getattr(actor.api, method, None))
             ]
+    if own and browser == target.browser:
         car["activity"] = [
             {
                 "time": when,
@@ -204,16 +264,22 @@ def add_door_controls(car, target, actor, data, uid, browser, users):
             {
                 "key": viewer_key(target, user),
                 "name": users[user],
+                "scope": "vehicle" if user in target.full_access else "doors",
+                "self": user == uid,
                 "allowed": user in target.grants
                 and target.grant_expiry.get(user, 0) > monotonic(),
             }
             for user in data["viewers"]
             if user in users
         ]
-    if (actor is target and personal(target, browser) and not target.paused) or authorized(
-        actor, target, uid, browser
-    ):
+    if (own and not target.paused) or shared:
         car["doors"] = True
+    if shared:
+        car["access"] = "vehicle" if uid in target.full_access else "doors"
+    elif not own and uid != data["owner"]:
+        car["controlReason"] = (
+            "Ask the owner for access and connect your own shared MG account."
+        )
     if "drivers" in car or "doors" in car:
         car["target"] = target.handle
 
@@ -231,27 +297,41 @@ async def handle_door_request(payload, actor, target, data, uid, browser):
         return denied
     operation = payload.get("action")
     owner = actor is target and uid == data["owner"]
-    if operation in ("pause", "resume") and owner:
+    primary = owner and actor.browser == browser
+    if operation in ("pause", "resume") and primary:
         target.paused = operation == "pause"
         target.handle = secrets.token_urlsafe()
         target.grants.clear()
         target.grant_expiry.clear()
+        target.full_access.clear()
+        target.pairing = target.companion = None
         target.challenge = None
-        target.history.appendleft((datetime.now(UTC).isoformat(), uid, operation, "updated"))
+        target.history.appendleft(
+            (datetime.now(UTC).isoformat(), uid, operation, "updated")
+        )
         return {"status": "updated"}
     if target.paused:
         return denied
     if operation in ("grant", "revoke"):
-        if actor is not target or uid != data["owner"]:
+        if not primary:
             return denied
         for viewer in data["viewers"]:
             if viewer_key(target, viewer) == payload.get("driver"):
-                target.grants.pop(viewer, None)
-                target.grant_expiry.pop(viewer, None)
                 if operation == "grant":
                     minutes = payload.get("minutes", 60)
-                    if type(minutes) is not int or minutes not in (15, 30, 60, 1440):
+                    scope = payload.get("scope", "doors")
+                    if (
+                        scope not in ("doors", "vehicle")
+                        or type(minutes) is not int
+                        or minutes not in (15, 30, 60, 1440)
+                    ):
                         return denied
+                target.grants.pop(viewer, None)
+                target.grant_expiry.pop(viewer, None)
+                target.full_access.discard(viewer)
+                if operation == "grant":
+                    if scope == "vehicle":
+                        target.full_access.add(viewer)
                     target.grants[viewer] = secrets.token_hex(16)
                     target.grant_expiry[viewer] = monotonic() + minutes * 60
                 target.history.appendleft(
@@ -276,7 +356,9 @@ async def handle_door_request(payload, actor, target, data, uid, browser):
         if not owner and not authorized(actor, target, uid, browser):
             return denied
     else:
-        if not owner:
+        if not owner and not (
+            uid in target.full_access and authorized(actor, target, uid, browser)
+        ):
             return denied
         command = owner_commands(target.capabilities).get(door)
         if not command:
@@ -292,6 +374,7 @@ async def handle_door_request(payload, actor, target, data, uid, browser):
             nonce,
             monotonic() + CONFIRM_SECONDS,
             target.grants.get(uid, ""),
+            browser,
             owner and (door not in ACTIONS or uid not in target.grants),
             window,
         )
@@ -300,6 +383,7 @@ async def handle_door_request(payload, actor, target, data, uid, browser):
     if (
         operation != "confirm"
         or not challenge
+        or challenge.browser != browser
         or not challenge.still_allowed(target, uid)
         or challenge.action != door
         or challenge.window != window
@@ -308,12 +392,18 @@ async def handle_door_request(payload, actor, target, data, uid, browser):
         return denied
     result = await _send_door_request(challenge, actor, target, uid, browser)
     if challenge.vehicle == target.handle and door not in REPORTS:
-        target.history.appendleft((datetime.now(UTC).isoformat(), uid, door, result["status"]))
+        target.history.appendleft(
+            (datetime.now(UTC).isoformat(), uid, door, result["status"])
+        )
     return result
 
 
 async def _send_door_request(challenge, actor, target, uid, browser):
-    if actor.busy or target.busy or monotonic() < max(actor.next_action, target.next_action):
+    if (
+        actor.busy
+        or target.busy
+        or monotonic() < max(actor.next_action, target.next_action)
+    ):
         return {"status": "wait"}
     actor.busy = target.busy = True
     actor.next_action = target.next_action = monotonic() + COOLDOWN_SECONDS
@@ -349,10 +439,15 @@ async def _send_door_request(challenge, actor, target, uid, browser):
                     api.lock_vehicle if challenge.action == "lock" else api.unlock_vehicle
                 )
             else:
-                if shared:
+                if shared and (
+                    uid not in target.full_access
+                    or not authorized(actor, target, uid, browser)
+                ):
                     return {"status": "denied"}
-                target.capabilities = vehicle_capabilities(vehicle)
-                entry = owner_commands(target.capabilities).get(challenge.action)
+                capabilities = vehicle_capabilities(vehicle)
+                if not shared:
+                    target.capabilities = capabilities
+                entry = owner_commands(capabilities).get(challenge.action)
                 if not entry:
                     return {"status": "unsupported"}
                 method, kwargs = entry
@@ -367,7 +462,12 @@ async def _send_door_request(challenge, actor, target, uid, browser):
             dispatched = True
             result = await command(vin, **kwargs)
             if challenge.action in REPORTS:
-                if not personal(actor, browser) or not challenge.still_allowed(target, uid):
+                if (
+                    not personal(actor, browser)
+                    or actor.api is not api
+                    or not challenge.still_allowed(target, uid)
+                    or (shared and not authorized(actor, target, uid, browser))
+                ):
                     return {"status": "denied"}
                 report = REPORTS[challenge.action](result)
                 if not report["readings"] and not report.get("location"):

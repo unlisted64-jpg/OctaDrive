@@ -16,7 +16,7 @@ from homeassistant.const import EVENT_HOMEASSISTANT_STOP
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import async_track_time_interval
 
-from .access import add_door_controls, handle_door_request
+from .access import add_door_controls, handle_door_request, pair_device
 from .demo import demo_cars
 from .direct import DRIVER_ONLY, DriverSession
 from .drive_history import VehicleHistory
@@ -49,7 +49,9 @@ async def async_setup_entry(hass, entry):
             await session.close()
 
         entry.async_on_unload(hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, stop))
-        if not session.driver_only and getattr(entry, "options", {}).get("background_history"):
+        if not session.driver_only and getattr(entry, "options", {}).get(
+            "background_history"
+        ):
             history = VehicleHistory(hass, entry.entry_id, session)
             await history.load()
             hass.data["octadrive_history"][entry.entry_id] = history
@@ -60,7 +62,14 @@ async def async_setup_entry(hass, entry):
             )
     if entry.data.get("demo") or entry.data.get("sensors"):
         await hass.config_entries.async_forward_entry_setups(entry, ["sensor"])
-    hass.data[DOMAIN][entry.entry_id] = entry.data
+    data = entry.data
+    if (
+        "owner" in data
+        and data["model"] != DRIVER_ONLY
+        and "viewers" in getattr(entry, "options", {})
+    ):
+        data = {**data, "viewers": sorted({data["owner"], *entry.options["viewers"]})}
+    hass.data[DOMAIN][entry.entry_id] = data
     return True
 
 
@@ -92,7 +101,9 @@ class ArtworkView(HomeAssistantView):
             Path(__file__).with_name("vehicle-art.json"),
         ):
             if await hass.async_add_executor_job(path.is_file):
-                return web.FileResponse(path, headers={"Cache-Control": "private, no-store"})
+                return web.FileResponse(
+                    path, headers={"Cache-Control": "private, no-store"}
+                )
         return self.json({}, headers={"Cache-Control": "private, no-store"})
 
 
@@ -128,6 +139,8 @@ class GarageView(HomeAssistantView):
             if not isinstance(payload, dict):
                 return self.json_message("Invalid request", 400, headers=headers)
             browser = request.get(KEY_HASS_REFRESH_TOKEN_ID)
+            if payload.get("action") in ("pair_code", "pair_device", "unpair"):
+                return self.json(pair_device(session, browser, payload), headers=headers)
             if payload.get("action") not in ("connect", "disconnect"):
                 for target_id, target in hass.data["octadrive_sessions"].items():
                     if target.handle == payload.get("target"):
@@ -148,7 +161,12 @@ class GarageView(HomeAssistantView):
     async def get(self, request):
         headers = {"Cache-Control": "private, no-store"}
         user = request.get(KEY_HASS_USER)
-        if not request.secure or user is None or not user.is_active or user.system_generated:
+        if (
+            not request.secure
+            or user is None
+            or not user.is_active
+            or user.system_generated
+        ):
             return self.json_message("Access denied", 403, headers=headers)
         hass = request.app[KEY_HASS]
         if getattr(request, "query", {}).get("demo") == "1":

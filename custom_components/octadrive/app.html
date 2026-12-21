@@ -50,7 +50,9 @@ nav button span{display:block;border-radius:22px;width:58px;padding:5px 0;margin
 nav button[aria-pressed=true]{color:var(--blue)}nav button[aria-pressed=true] span{background:#384656}
 input[type=range]{width:100%;accent-color:var(--blue)}
 .cabin{position:relative;width:100%;max-width:384px;margin:auto}
-.cabin>img:first-child{width:100%;display:block}
+.cabinImages{position:relative}
+.cabinImages.mirrored{transform:scaleX(-1)}
+.cabin>img:first-child,.cabinImages>img:first-child{width:100%;display:block}
 .cabin .layer{position:absolute;pointer-events:none}
 .cabin button{position:absolute;transform:translate(-50%,-50%);background:#16191ddd;color:#fff;box-shadow:0 0 0 1px #ffffff44;font-size:12px;min-height:36px}
 .cabin button.on{background:#7c441d;color:#ffdcaa}
@@ -151,12 +153,13 @@ body{background:#131619}
 #appTint{height:50px;padding:4px;border-radius:13px}
 .paints{margin:12px 0}
 .paints button{flex-grow:1}
-.fallbackCabin{display:block;width:94%;height:auto;max-height:420px;margin:auto;grid-column:span 2}
+.cabin{width:min(100%,254px)}
+.cabin button{min-width:38px;min-height:38px}
 .controlSet{margin:12px 0 18px}.controlSet .flex button{flex:1 1 40%;min-height:50px}
 .controlSet label{display:block;margin:17px 0 6px}
 .controlSet select{display:block;width:100%;margin-top:5px}
 .quarters{background:linear-gradient(165deg,#22262a,#191c1f);border:none;margin:6px auto}
-.quarters svg:not(.fallbackCabin),.doors svg,.quickLinks svg{color:#8dc5ff}
+.quarters svg,.doors svg,.quickLinks svg{color:#8dc5ff}
 .quarters>div{padding:3px 0;line-height:1.65}.quarters small{margin-top:0}
 .doors .row{gap:12px;padding:14px 0;border-bottom-color:#ffffff1c}
 .doors .row>span{max-width:44%}
@@ -359,7 +362,7 @@ let sample = false;
 function updateGarage(cars) {
   const selected = vehicleKey(liveCars, garage.active);
   liveCars = cars.filter(c => !c.driverOnly && !!c.demo === sample);
-  if (ownerDetails && !liveCars.some(car => car.target === ownerDetails.target)) ownerDetails = null;
+  if (ownerDetails && !liveCars.some(car => car.target === ownerDetails.target && car.commands && !car.paused)) ownerDetails = null;
   if (!sample) observeCharges(liveCars);
   const desired = inAndroid && !sample ? preferredVehicle || selected : selected;
   const index = liveCars.findIndex((_, i) => vehicleKey(liveCars, i) === desired);
@@ -430,7 +433,7 @@ async function start() {
           const images = await response.json();
           if (auth !== signedIn) return;
           Object.assign(art, images);
-          if (tab === "Home" && Object.keys(images).length) render();
+          if (["Home","Vehicle","Equipment","Climate","Controls","Gallery","Charging"].includes(tab) && Object.keys(images).length) render();
         }).catch(() => {});
       }
       return;
@@ -495,6 +498,11 @@ function mountControls() {
     card.onGarageRefresh = cars => {
       if (card.isConnected && auth === session && !sample) updateGarage(cars);
     };
+    card.onVehicleReport = (source, command, result) => {
+      const car = liveCars[garage.active];
+      if (card.isConnected && auth === session && !sample && car?.target === source.target &&
+          commandAllowed(car,command)) acceptDetails(car,command,result);
+    };
     card.addEventListener("garage-updated",()=>{ownerDetails=null;sync();});
     card.hass = {
       user: { id: "current" },
@@ -552,12 +560,12 @@ for (const side of ["left","right"]) for (let level=0;level<=3;level++)
 function commandAllowed(car, command) {
   if (!hosted || !auth || !car?.target || sample || car.paused || !Object.hasOwn(remoteLabels,command)) return false;
   if (command==="lock" || command==="unlock") return car.doors===true;
-  return !!car.drivers && Array.isArray(car.commands) && car.commands.includes(command);
+  return Array.isArray(car.commands) && car.commands.includes(command);
 }
 function liveControls(type) {
   const car=liveCars[garage.active];
   const commands=quickGroups[type].filter(k=>commandAllowed(car,k));
-  if (!commands.length && (!car?.drivers || !car.target || car.paused || sample))
+  if (!commands.length && (!car?.commands || !car.target || car.paused || sample))
     return "<p>"+escapeText(car?.controlReason || "Controls unavailable for this session.")+"</p>"+(sample?"":btn("tab-Manage","Manage profiles"));
   let fields="";
   if (type==="climate") fields=commandOptions(car,/^ac_\d+$/,"acTemperature","Climate temperature","ac_22")+
@@ -1474,7 +1482,7 @@ const readingLabels = {
   cableLocked:"Cable locked", todayKm:"Today", sinceChargeKm:"Since last charge",
   currentLimit:"AC current limit", chargeTarget:"Charge target", chargeMode:"Schedule",
   chargeStart:"Scheduled start", chargeEnd:"Scheduled finish", climateMode:"Climate",
-  driverDoor:"Driver door", passengerDoor:"Passenger door", rearLeftDoor:"Rear left door",
+  parkingBrake:"Parking brake", driverDoor:"Driver door", passengerDoor:"Passenger door", rearLeftDoor:"Rear left door",
   rearRightDoor:"Rear right door", boot:"Boot", bonnet:"Bonnet", sunroof:"Sunroof",
   driverWindow:"Driver window", passengerWindow:"Passenger window", rearLeftWindow:"Rear left window",
   rearRightWindow:"Rear right window", wheelHeat:"Steering wheel heat", rearHeat:"Rear window heat",
@@ -1489,6 +1497,7 @@ function readingValue(key, v) {
   if (key==="range") return distanceText(v);
   if (key==="odometer" || key.endsWith("Km")) return distanceText(v/1.609344,1);
   if (key==="locked") return v?"Locked":"Unlocked";
+  if (key==="parkingBrake") return v?"Applied":"Released";
   if (/Door$|Window$|^(boot|bonnet|sunroof)$/.test(key)) return v?"Open":"Closed";
   if (typeof v==="boolean") return /Heat$|^seat|Beam$|Lights$/.test(key) ? (v?"On":"Off") : (v?"Yes":"No");
   const units={battery:"%",chargeTarget:"%",cabin:" °C",outside:" °C",voltage:" V",
@@ -1531,7 +1540,9 @@ function expireDetails() {
 }
 function privateRead(car, command="read_details") {
   if (car?.commands?.includes(command) && !car.paused)
-    return btn("remote-"+command,remoteLabels[command],"primary");
+    return btn("remote-"+command,remoteLabels[command],"primary")+
+      (detailsFor(car)?.parts[command] ? "<small>Detailed report loaded for up to five minutes.</small>" :
+        "<small>Request a fresh report from MG. This may wake the car.</small>");
   return "";
 }
 const quickGroups = {
@@ -1808,7 +1819,7 @@ function initialState() {
   g.cars[1].limit = 95;
   g.setCharging(g.cars[1], true);
   for (const c of g.cars) {
-    c.art = c.owner === 0 ? 2 : 1;
+    c.art = c.owner === 0 ? 0 : 1;
     c.black = true;
     c.features = {};
   }
@@ -1851,10 +1862,10 @@ function carArt(c) {
   }).join(""):"";
   const effects=paint?'<svg class="filterDefs" aria-hidden="true"><defs><filter id="finish" color-interpolation-filters="sRGB"><feColorMatrix type="saturate" values="0"/><feComponentTransfer>'+filters+'</feComponentTransfer></filter></defs></svg>':"";
   const index = c.art;
-  const name = catalogue[index][1];
+  const name = catalogue[index]?.[1];
   return art[name]
     ? `${effects}<img class="${paint?"painted":""}" alt="${catalogue[index][0]}" src="${art[name]}">`
-    : `<div class="modelBadge">${icon("Vehicle")}<h1>${escapeText(c.model || catalogue[index][0])}</h1><small>OctaDrive</small></div>`;
+    : `<div class="modelBadge"><h1>${catalogue[index]?.[0] ?? c.model}</h1></div>`;
 }
 function tile(id, ico, title, sub, disabled = false) {
   return `<button class="tile" data-action="${id}" ${disabled ? "disabled" : ""}>${icon(ico)}<span><b>${title}</b><small>${sub}</small></span></button>`;
@@ -1878,37 +1889,24 @@ function home(c) {
  <strong>${c.cabin == null ? "—" : Math.round(c.cabin) + "°"}</strong>
  <div class="line"><small>${weather!=null?"☁ "+weather+"° outside":escapeText(c.climateMode||"Climate controls")}</small>${icon("Cabin")}</div></button>
  ${tile(action, "Lock", lock, denied || (c.locked == null ? "Check status" : c.locked ? "Locked" : "Unlocked"), !!denied)}
- ${tile("tab-Key", "Key", "Keyless start", "Bluetooth key · Unavailable")}
+ ${hosted ? tile("tab-Doors","Settings","More car controls",car.controlReason?"Check permissions":"Locks, comfort & charging") : tile("tab-Key","Key","Digital key","Physical phone required")}
  </div>
  <button class="route" data-action="tab-Location"><span>Vehicle location</span><b>${icon("Vehicle")}</b></button>
  <p style="text-align:center">${fix?"Location reported · "+new Date(fix.updated).toLocaleString("en-GB"):hosted?"Last reported position":"No vehicle connected"}</p>
  ${hosted && car.controlReason?'<section><p>'+escapeText(car.controlReason)+'</p>'+btn("tab-Manage","Manage profiles","primary")+'</section>':""}
- <section>${linkTo("Doors","More car controls","Key")}${linkTo("Statistics","Charging & journeys","Activity")}${hosted?privateRead(car):""}</section>`;
+ <section>${hosted?"":linkTo("Doors","More car controls","Key")}${linkTo("Statistics","Charging & journeys","Activity")}${hosted?privateRead(car):""}</section>`;
 }
 function vehicleView(c) {
   return `<section><h2>Vehicle & equipment</h2>${summary(c)}
  ${row("Doors", c.locked == null ? "No reading" : c.locked ? "Locked" : "Unlocked", icon("Lock"))}
  ${hosted ? row("12 V battery","",readingValue("voltage",c.voltage))+row("Odometer","",readingValue("odometer",c.odometer))+linkTo("Doors","More car controls","Key") : row("12 V battery", c.voltage < 12 ? "Protection active" : "Normal", c.voltage + " V") + row("Tyre pressure", "Front / rear", "2.5 / 2.4 bar")}
- </section><section>${row("Ownership", "Service, places and costs", btn("tab-Records", "View ›"))}${row("Vehicle artwork", catalogue[c.art][0], btn("tab-Gallery", "All models ›"))}
+ </section><section>${row("Ownership", "Service, places and costs", btn("tab-Records", "View ›"))}${row("Vehicle artwork", catalogue[c.art]?.[0] ?? c.model, btn("tab-Gallery", "All models ›"))}
  ${row("Exterior", "Display finish", btn("black", c.black ? "Black" : "Original"))}</section>
- ${art.vehiclestatuscabin ? `<div class="cabin"><img alt="Cabin overview" src="${art.vehiclestatuscabin}"></div>` : ""}`;
+ <div class="cabin">${statusImage()}</div>`;
 }
 function climate(c) {
   const blocked = hosted || !!garage.reason(c, "climate");
-  const images = c.front ? "cabinclimatefront" : "cabinclimate";
-  const layer = (name, x, y, w) =>
-    art[images + name]
-      ? `<img alt="" class="layer" style="left:${x}%;top:${y}%;width:${w}%" src="${art[images + name]}">`
-      : "";
-  const base=images+"base"+(lightTheme()?"light":"");
-  const layouts = {
-    seatleft: [24, 44, 21],
-    seatright: [55, 43, 21],
-    wheel: [55, 33, 16],
-    windscreen: [26, 23, 47],
-    rear: [28, 78, 43],
-  };
-  const zones = Object.keys(layouts).filter((k) => !c.front || k !== "rear");
+  const image=climateImage(c,c.front);
   const names = {
     seatleft: "Left seat",
     seatright: "Right seat",
@@ -1916,19 +1914,21 @@ function climate(c) {
     windscreen: "Defrost",
     rear: "Rear",
   };
-  return `<div class="bar">${btn("tab-Climate", "‹ Climate")}<h1>Climate controls</h1>${btn("front", c.front ? "Full" : "Front")}</div>
+  const zones=Object.keys(names).filter(k=>!c.front || k!=="rear");
+  return `<div class="bar">${btn("tab-Climate", "‹ Climate")}<h1>Climate controls</h1>${image?btn("front", c.front ? "Full" : "Front"):""}</div>
  ${hosted ? liveControls("climate") : `<div class="controls">${btn("air", c.air ? "AC on" : "AC", c.air ? "on" : "", blocked)}${btn("fan", "Fan only", c.fan ? "on" : "", blocked)}${btn("minus", "−", "", blocked || c.target <= 16)}<strong>${c.target}°</strong>${btn("plus", "+", "", blocked || c.target >= 28)}<small>Inside<br>${Math.round(c.cabin)} °C</small></div>`}
- <div class="cabin">
- ${art[base] ? `<img alt="Climate controls" src="${art[base]}">` : cabinGraphic()}
- ${c.fan ? layer("fan",26,34,48) : c.air ? (c.cabin < (c.target??22) ? layer("warm", 23, 32, 54) : layer("cool", 19, 32, 61)) : ""}
- ${zones.map((k) => (c.features[k] ? layer(k, ...layouts[k]) : "")).join("")}
+ <div class="${image?"cabin":"flex"}">
+ ${image}
  ${
    hosted
      ? ""
      : zones
          .map((k) => {
-           const [x, y, w] = layouts[k];
-           return `<button data-action="zone-${k}" style="left:${x + w / 2}%;top:${y + 5}%" class="${c.features[k] ? "on" : ""}" ${blocked ? "disabled" : ""}>${names[k]}</button>`;
+           const left=libraryPrefs().layout===1;
+           const key=left && k==="seatleft"?"seatright":left && k==="seatright"?"seatleft":k;
+           const [x,y,w,h]=cabinLayers[key][c.front?1:0];
+           const center=x+w/2;
+           return `<button data-action="zone-${k}" style="left:${left?100-center:center}%;top:${y+h/2}%" class="${c.features[k] ? "on" : ""}" ${blocked ? "disabled" : ""}>${names[k]}</button>`;
          })
          .join("")
  }
@@ -1940,7 +1940,7 @@ function settings() {
  ${
    auth
      ? `<p>Signed in · ${sample ? "Home Assistant demo" : "Connected garage"}</p><div class="bar">${btn("tab-Manage", "Manage profiles")}${btn("signout", "Sign out", "danger")}</div>${btn("sample", sample ? "Show connected cars" : "Show HA demo sensors")}`
-     : `<p>${inAndroid ? "Sign in with Home Assistant in your browser. Return to OctaDrive when prompted. This device stays signed in until you sign out or access expires." : "Use your own Home Assistant sign-in. You’ll need the OctaDrive Alpha 5 integration with HTTPS."}</p>
+     : `<p>${inAndroid ? "Sign in with Home Assistant in your browser. Return to OctaDrive when prompted. This device stays signed in until you sign out or access expires." : "Use your own Home Assistant sign-in. You’ll need the OctaDrive Alpha 6 integration with HTTPS."}</p>
  ${hosted ? "" : `<label>Connection
  <select id="connection" style="display:block;width:100%"><option value="remote">Nabu Casa</option><option value="direct">Home Assistant HTTPS</option><option value="vpn">Tailscale Serve</option></select></label>
  <p id="connectionHelp">Paste the remote URL from Home Assistant Cloud. No port forwarding or VPN is needed.</p>
@@ -1962,7 +1962,7 @@ function settings() {
  ${row("Artwork", "All 17 vehicle models", btn("tab-Gallery", "Browse ›"))}
  </section>`
  }
- <p>OctaDrive Alpha ${inAndroid ? 9 : 5} · Independent companion</p>`;
+ <p>OctaDrive Alpha ${inAndroid ? 10 : 6} · Independent companion</p>`;
 }
 function gallery(c) {
   return `<div class="bar">${btn("tab-Account", "‹ Account")}<h2>Car appearance</h2></div>
@@ -1970,9 +1970,9 @@ function gallery(c) {
  <div class="flex paints">${["Default","Black","White","Red","Silver","Blue","Custom"].map((v,i)=>btn("selectPaint-"+i,v,libraryPrefs().paint===i?"on":"")).join("")}</div>
  <label>Custom colour<input id="appTint" type="color" value="${libraryPrefs().tint}"></label>
  ${row("Default finish", "Only changes this illustration", btn("black", c.black ? "Black" : "Original paint", c.black ? "on" : ""))}
- <p>Paint is approximate. The selected model changes the illustration only.</p>
- <small>Choose a render for this vehicle profile.</small></section>
- <div class="tiles">${catalogue.map(([title, key], i) => `<button data-action="art-${i}" class="tile ${c.art === i ? "on" : ""}" style="display:block;padding:6px;text-align:center">${art[key]?`<img style="width:100%;pointer-events:none" src="${art[key]}" alt="">`:icon("Vehicle")}${title}</button>`).join("")}</div>`;
+ <p>The model sets the exterior image. Vehicle and Climate use shared cabin artwork. Display colours are approximate. Appearance does not change which car receives commands.</p>
+ <small>Selected · ${catalogue[c.art]?.[0] ?? c.model}</small></section>
+ <div class="tiles">${catalogue.map(([title, key], i) => `<button data-action="art-${i}" class="tile ${c.art === i ? "on" : ""}" style="display:block;padding:6px;text-align:center">${art[key]?`<img style="width:100%;pointer-events:none" src="${art[key]}" alt="">`:""}${title}</button>`).join("")}</div>`;
 }
 const preferences = Object.create(null);
 function vehicleKey(cars, index) {
@@ -1998,9 +1998,9 @@ function carPicker(labels) {
   const entries = labels.map((label,index) => {
     const selected = index === garage.active;
     const model=hosted ? liveCars[index] : null;
-    const img=art[catalogue[hosted ? (preferences[vehicleKey(liveCars,index)]?.art ?? (label.includes("IM6")?1:0)) : garage.cars[index].art][1]];
+    const img=art[catalogue[hosted ? (preferences[vehicleKey(liveCars,index)]?.art ?? modelIndex(label)) : garage.cars[index].art]?.[1]];
     return `<button class="carChoice" data-action="car-${index}" aria-current="${selected ? "true" : "false"}">
-      ${img?'<img class="carThumb" alt="" src="'+img+'">':icon("Vehicle")}<span>${label}<small>${model?reportAge(model):"Sample"}</small></span><small>${selected ? "Selected" : "Switch"}</small></button>`;
+      ${img?'<img class="carThumb" alt="" src="'+img+'">':""}<span>${label}<small>${model?reportAge(model):"Sample"}</small></span><small>${selected ? "Selected" : "Switch"}</small></button>`;
   }).join("");
   return `<div class="bar">${btn("tab-Home","‹ Home")}<h1>Your vehicles</h1></div>
     <section class="carChoices">${entries}${hosted && labels.length === 1 ? "<p>Home Assistant returned one vehicle for this login.</p>" : ""}</section>
@@ -2013,10 +2013,7 @@ function liveModel() {
   const values = readingsFor(data);
   const key = vehicleKey(liveCars, garage.active);
   const pref = (preferences[key] ??= {});
-  const model=label.toLowerCase().replace(/[^a-z0-9]/g,"");
-  const match=catalogue.map(([name],i)=>[name.toLowerCase().replace(/ /g,""),i])
-    .sort(([a],[b])=>b.length-a.length).find(([name])=>model.includes(name));
-  const c = { art: match?.[1] ?? 0, black: true, features: {}, ...pref, model: label, key };
+  const c = { art: modelIndex(label), black: true, features: {}, ...pref, model: label, key };
   for (const [field, item] of Object.entries(values)) if (Object.hasOwn(readingLabels,field))
     c[field === "battery" ? "soc" : field === "range" ? "miles" : field] = item.value;
   c.charging = values.charging?.value;
@@ -2027,7 +2024,7 @@ function liveModel() {
   return c;
 }
 function detailsFor(car) {
-  if (!car?.target || car.paused || !car.drivers || car.target!==ownerDetails?.target) return null;
+  if (!car?.target || car.paused || !car.commands || car.target!==ownerDetails?.target) return null;
   const readings={}, parts={};
   for (const [key,part] of Object.entries(ownerDetails.parts)) {
     if (part.expires<=Date.now() || !car.commands?.includes(key)) continue;
@@ -2042,7 +2039,7 @@ function vehicleLocation() {
   return btn("tab-Home","‹ Home")+'<section><h2>Vehicle location</h2><p>'+
     (fix ? escapeText(fix.latitude+", "+fix.longitude+" · "+new Date(fix.updated).toLocaleString("en-GB"))
       : escapeText(car?.controlReason || (detailsFor(car)?.parts.read_details?"MG did not report a dated GPS fix.":"No location loaded.")))+
-    "</p>"+privateRead(car)+(fix && inAndroid && libraryPrefs().maps?btn("openMap","Open in Maps"):"")+
+    "</p>"+privateRead(car)+(car?.controlReason?btn("tab-Manage","Manage profiles"):"")+(fix && inAndroid && libraryPrefs().maps?btn("openMap","Open in Maps"):"")+
     "</section>";
 }
 function liveReport() {
@@ -2057,8 +2054,46 @@ function lightTheme() {
   const theme=libraryPrefs().theme;
   return theme===1 || (theme===2 && window.matchMedia?.("(prefers-color-scheme: light)")?.matches);
 }
-function cabinGraphic() {
-  return '<svg class="fallbackCabin" viewBox="0 0 200 360" aria-label="Cabin"><rect x="33" y="8" width="134" height="344" rx="56" fill="#58616e" stroke="#9da8b4" stroke-width="3"/><path d="M50 104Q100 81 150 104L142 54Q100 37 58 54Z M50 276Q100 296 150 276L139 312H61Z" fill="#12171e"/><rect x="43" y="108" width="114" height="163" rx="21" fill="#19212b"/><path d="M53 139h35v48H53z M112 139h35v48h-35z M53 209h94v46H53z" fill="#918781" stroke="#c8bab4" stroke-width="3"/><circle cx="130" cy="122" r="11" fill="none" stroke="#aaa" stroke-width="4"/></svg>';
+function modelIndex(label) {
+  const model=label.toLowerCase().replace(/[^a-z0-9]/g,"");
+  const candidates=catalogue.map(([name],i)=>[name.toLowerCase().replace(/ /g,""),i]);
+  return candidates.sort(([a],[b])=>b.length-a.length).find(([name])=>model.includes(name))?.[1] ?? -1;
+}
+// The cabin views use a shared image set. Only the exterior is model-specific.
+function statusImage() {
+  const image=art[lightTheme()?"vehiclestatuscabinlight":"vehiclestatuscabin"];
+  if (!image) return "";
+  return '<img alt="Cabin overview" '+(libraryPrefs().layout===1?'style="transform:scaleX(-1)" ':'')+'src="'+image+'">';
+}
+
+// Layer bounds in percent of the original full and front cabin images.
+const cabinLayers = {
+  warm: [[24.76,31.69,53.55,38.38],[16.65,51.11,66.42,45.88]],
+  cool: [[20.07,31.41,61.06,38.66],[13.69,51.06,72.90,45.92]],
+  fan: [[20.07,31.45,61,38.58],[13.75,51.11,72.78,45.88]],
+  windscreen: [[26.62,21.23,46.75,9.74],[19.83,36.73,59.83,16.07]],
+  rear: [[28.55,78.97,43.21,8.85]],
+  wheel: [[53.31,32.93,16.47,9.17],[54.77,54.68,20.34,11.82]],
+  seatleft: [[26.26,41.91,21.51,11.82],[18.86,65.39,28.24,22.62]],
+  seatright: [[52.04,39.94,21.33,13.02],[52.44,64.07,28.69,23.81]],
+};
+function climateImage(c, front=false) {
+  const prefix=front?"cabinclimatefront":"cabinclimate";
+  const image=art[prefix+(lightTheme()?"baselight":"base")];
+  if (!image) return "";
+  const left=libraryPrefs().layout===1;
+  const active={...c.features,fan:c.fan};
+  if (c.air && !c.fan && c.cabin!=null && c.target!=null)
+    active[c.cabin<c.target?"warm":"cool"]=true;
+  const layers=[];
+  for (const [key,positions] of Object.entries(cabinLayers)) {
+    const bounds=positions[front?1:0], src=art[prefix+key];
+    const feature=left && key==="seatleft"?"seatright":left && key==="seatright"?"seatleft":key;
+    if (!active[feature] || !bounds || !src) continue;
+    const [x,y,w,h]=bounds;
+    layers.push(`<img class="layer" alt="" style="left:${x}%;top:${y}%;width:${w}%;height:${h}%" src="${src}">`);
+  }
+  return `<div class="cabinImages${left?" mirrored":""}"><img alt="Climate controls" src="${image}">${layers.join("")}</div>`;
 }
 function sampleBanner() {
   if (hosted && !sample) return "";
@@ -2102,7 +2137,7 @@ function render() {
     Garage: () => carPicker(labels),
     Vehicle: () => statusScreen(c, labels),
     Equipment: () => btn("tab-Vehicle","‹ Vehicle") + vehicleView(c),
-    Key: () => btn("tab-Home","‹ Home") + "<section><h2>Keyless start</h2><p>Use the manufacturer’s key or digital key. The connected MG client does not provide a supported remote start command.</p></section>",
+    Key: () => btn("tab-Home","‹ Home") + "<section><h2>Bluetooth digital key</h2><p>Keyless start requires a compatible MG, an enrolled physical phone and setup inside the parked car. Use MG iSMART to check availability. Home Assistant and MEmu cannot act as your key.</p></section>",
     Location: () => vehicleLocation(),
     Trips: () => tripScreen(c),
     Charges: () => btn("tab-Charging","‹ Charging") + chargeBreakdown(c),
@@ -2166,7 +2201,6 @@ function statusScreen(c, labels) {
   const diagram=group==="Interior"?["seatFrontLeft","seatFrontRight","seatRearLeft","seatRearRight"]:
     group==="Lights"?["dippedBeam","mainBeam","sideLights",null]:
     group==="Doors"?fields.Doors.slice(4):fields[group];
-  const statusArt=art[lightTheme()?"vehiclestatuscabinlight":"vehiclestatuscabin"];
   const value=key=>{
     if (!hosted) {
       if (key?.startsWith("tyre")) return libraryPrefs().pressure===0 ? "2.5 bar" : pressureText(2.5);
@@ -2183,12 +2217,14 @@ function statusScreen(c, labels) {
       '<br><b>'+value(key)+'</b><small>'+(group==="Lights"?readingLabels[key]:sideLabels[i])+'</small></div>';
   };
   const data=hosted ? liveCars[garage.active] : null;
-  const statusNote=data?data.controlReason||"":"";
+  const statusNote=data ? data.controlReason || (!detailsFor(data)?.parts.read_details &&
+    commandAllowed(data,"read_details") ? "Saved report. Read cabin and location to request door, window, tyre, light and interior readings." : "") : "";
   return `<h1>Vehicle</h1>${statusNote ? "<p>"+escapeText(statusNote)+"</p>" : ""}<div class="split"><div>
     <div class="segments">${btn("panel-Doors","Status","on")}${btn("tab-Records","Ownership folder")}</div>
     <h1>${labels[garage.active]}</h1><small>${hosted ? reportAge(data) : "Sample readings"}</small>
+    ${data?privateRead(data)+(data.controlReason?btn("tab-Manage","Manage profiles"):""):""}
     <section class="quarters">${corner(0)}${corner(1)}
-    ${statusArt ? '<img alt="Vehicle diagram" src="'+statusArt+'">' : cabinGraphic()}
+    ${statusImage()}
     ${corner(2)}${corner(3)}</section>
     <div class="flex">${groups.map(k=>btn("panel-"+k,k,k===group?"on":"")).join("")}</div>
     <div class="bar">${btn("tab-Summary","Readings")}${btn("tab-Charging","Charging")}</div></div>
@@ -2196,7 +2232,6 @@ function statusScreen(c, labels) {
     ${fields[group].map(k=>'<div class="row">'+icon(k==="locked"?"Lock":group==="Windows"?"Window":group==="Doors"?"Door":group==="Interior"?"Cabin":group)+
     '<div>'+(readingLabels[k]||"Parking brake").replace(/ (door|window)$/,"")+'</div><span>'+value(k)+'</span></div>').join("")}</section>
     ${group==="Doors"?"<p>Check the parking brake at the vehicle.</p>":""}
-    ${data?privateRead(data)+(data.controlReason?btn("tab-Manage","Manage profiles"):""):""}
     <section>${linkTo("Doors","More car controls","Key")}${linkTo("Equipment","Vehicle & equipment")}${linkTo("Summary","All reported data","Activity")}${linkTo("Location","Vehicle location","Range")}
     ${group === "Windows" && data?.commands?.includes("close_windows") ? btn("remote-close_windows","Close door windows") : ""}</section>
     </div></div>`;
@@ -2340,17 +2375,21 @@ function accountScreen(c,labels) {
 }
 
 function climateOverview(c) {
+  const reason=hosted ? liveCars[garage.active]?.controlReason : "";
   const inside = c.cabin == null ? "—" : Math.round(c.cabin)+"°";
   const state = hosted ? escapeText(c.climateMode||"Not reported") : c.air ? "AC" : c.fan ? "Fan only" : "Off";
   const outside = hosted ? (c.outside==null?"—":c.outside+"°") : "5°";
   const left=libraryPrefs().layout===1;
-  const image=art[lightTheme()?"cabinclimatebaselight":"cabinclimatebase"];
+  const image=climateImage(c);
   return `<div class="bar">${btn("tab-Home","‹ Home")}<h1>Climate</h1></div>
-  <div class="split"><div class="cabin" style="align-self:center">
-  ${image ? '<img alt="Cabin" src="'+image+'">' : cabinGraphic()}
-  ${[["Defrost",50,23],["AC",50,39],["Wheel",left?22:78,41],[left?"Driver":"Passenger",25,57],[left?"Passenger":"Driver",76,57],["Rear",50,79]].map(([name,x,y])=>`<button style="left:${x}%;top:${y}%;padding:6px" aria-label="${name}" data-action="climateZone-${name}" class="${(name==="AC"?c.air||c.fan:name==="Wheel"?c.features.wheel:name==="Rear"?c.features.rear:name==="Defrost"?c.features.windscreen:x<50?c.features.seatleft:c.features.seatright)?"on":""}">${icon(name==="AC"?"Fan":name==="Wheel"?"Wheel":name==="Passenger"||name==="Driver"?"Seat":"Defrost")}</button>`).join("")}</div>
-  <div><p>Climate · ${state}</p><div class="bar"><div><span class="percent">${inside}</span><small>Inside</small></div><div>☁ ${outside}<small>Outside</small></div></div>
+  <div class="${image?"split":""}">${image?`<div class="cabin" style="align-self:center">
+  ${image}
+  ${[["Defrost",50,23],["AC",50,39],["Wheel",left?22:78,41],[left?"Driver":"Passenger",25,57],[left?"Passenger":"Driver",76,57],["Rear",50,82]].map(([name,x,y])=>`<button style="left:${x}%;top:${y}%;padding:6px" aria-label="${name}" data-action="climateZone-${name}" class="${(name==="AC"?c.air||c.fan:name==="Wheel"?c.features.wheel:name==="Rear"?c.features.rear:name==="Defrost"?c.features.windscreen:x<50?c.features.seatleft:c.features.seatright)?"on":""}">${icon(name==="AC"?"Fan":name==="Wheel"?"Wheel":name==="Passenger"||name==="Driver"?"Seat":"Defrost")}</button>`).join("")}</div>`:""}
+  <div><h2>${catalogue[c.art]?.[0] ?? c.model} · Climate</h2>
+  ${reason?"<p>"+escapeText(reason)+"</p>"+btn("tab-Manage","Manage profiles"):""}
+  <div class="bar"><div><span class="percent">${inside}</span><small>Inside</small></div><div>☁ ${outside}<small>Outside</small></div></div>
   <section><h2>Cabin readings</h2>${row("Inside","",inside)}${row("Outside","",outside)}${row("Climate","",state)}${hosted?privateRead(liveCars[garage.active]):""}</section>
+  ${hosted && commandAllowed(liveCars[garage.active],"start_ac")?'<div class="flex">'+btn("remote-start_ac","Start A/C","primary")+(commandAllowed(liveCars[garage.active],"stop_ac")?btn("remote-stop_ac","Stop A/C"):"")+"</div>":""}
   ${btn("tab-Controls","Climate controls","chargeNow")}</div></div>`;
 }
 function chargingWindow(c) {

@@ -106,7 +106,7 @@ def _vehicle_readings(basic, updated):
         return {}
 
     def get(key):
-        return getattr(basic, key, None)
+        return basic.get(key) if isinstance(basic, dict) else getattr(basic, key, None)
 
     readings = _shared_readings(get, updated)
     values = {}
@@ -137,6 +137,7 @@ def _vehicle_readings(basic, updated):
         ("rearRightWindow", "rearRightWindow"),
         ("boot", "bootStatus"),
         ("bonnet", "bonnetStatus"),
+        ("parkingBrake", "handBrake"),
         ("sunroof", "sunroofStatus"),
         ("wheelHeat", "steeringHeatLevel"),
         ("seatRearLeft", "secondRowLeftSeatHeatLevel"),
@@ -283,6 +284,8 @@ class DriverSession:
         self.capabilities = frozenset()
         self.grants = {}
         self.grant_expiry = {}
+        self.full_access = set()
+        self.pairing = self.companion = None
         self.history = deque(maxlen=30)
         self.paused = False
         self.challenge = None
@@ -293,6 +296,7 @@ class DriverSession:
         self.lock = asyncio.Lock()
         self.next_check = self.next_login = 0
         self.values = {}
+        self.saved_details = {}
         self.odometer = None
         self.closed = False
         self.status = "disconnected"
@@ -304,12 +308,15 @@ class DriverSession:
         self.capabilities = frozenset()
         self.grants.clear()
         self.grant_expiry.clear()
+        self.full_access.clear()
+        self.pairing = self.companion = None
         self.history.clear()
         self.paused = False
         self.challenge = self.browser = None
         api, self.api = self.api, None
         self.vin = None
         self.values = {}
+        self.saved_details = {}
         self.odometer = None
         self.status = "disconnected"
         if api:
@@ -367,7 +374,9 @@ class DriverSession:
                     self.status = "connected"
                     return self.status
                 matches = {
-                    v.vin for v in vehicles if v.vin and v.vin.upper().endswith(suffix.upper())
+                    v.vin
+                    for v in vehicles
+                    if v.vin and v.vin.upper().endswith(suffix.upper())
                 }
                 if len(matches) != 1:
                     return "choose" if len(matches) > 1 else "missing"
@@ -395,7 +404,9 @@ class DriverSession:
     async def _read(self):
         response = await self.api.get_vehicle_status_cached(self.vin)
         self.values = cached_readings(response)
-        raw = (response.basicVehicleStatus or {}).get("mileage")
+        basic = response.basicVehicleStatus
+        raw = basic.get("mileage") if isinstance(basic, dict) else None
+        self.saved_details = _vehicle_readings(basic, _timestamp(response.statusTime))
         stamp = next(iter(self.values.values()), {}).get("updated")
         self.odometer = (
             {"value": raw / 10, "updated": stamp}
@@ -432,12 +443,18 @@ class DriverSession:
                     else:
                         self.status = "offline"
                         self.values = {}
+                        self.saved_details = {}
+                        self.odometer = None
                         self.next_check = monotonic() + 600
                 finally:
                     PRIVATE_REQUEST.reset(token)
             return {
                 "model": data["model"],
-                "readings": self.values,
+                "readings": (
+                    {**self.values, **self.saved_details}
+                    if owner and self.owner_verified and not self.paused
+                    else self.values
+                ),
                 "connection": self.status,
                 "owner": owner,
             }

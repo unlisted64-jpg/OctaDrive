@@ -62,7 +62,8 @@ class OctaDriveFlow(config_entries.ConfigFlow, domain=DOMAIN):
                         "model": model,
                         "owner": owner,
                         "viewers": viewers,
-                        "sensors": model != DRIVER_ONLY and user_input.get("sensors", False),
+                        "sensors": model != DRIVER_ONLY
+                        and user_input.get("sensors", False),
                     },
                 )
         return self.async_show_form(
@@ -117,7 +118,10 @@ class OctaDriveFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 errors["base"] = "invalid_sources"
             else:
                 battery = self.hass.states.get(user_input["battery"])
-                if battery and battery.attributes.get("unit_of_measurement") not in (None, "%"):
+                if battery and battery.attributes.get("unit_of_measurement") not in (
+                    None,
+                    "%",
+                ):
                     errors["base"] = "invalid_sources"
             if not errors:
                 await self.async_set_unique_id(device)
@@ -138,7 +142,9 @@ class OctaDriveFlow(config_entries.ConfigFlow, domain=DOMAIN):
             vol.Required("viewers"): selector.SelectSelector(
                 {
                     "multiple": True,
-                    "options": [{"value": uid, "label": name} for uid, name in users.items()],
+                    "options": [
+                        {"value": uid, "label": name} for uid, name in users.items()
+                    ],
                 }
             ),
         }
@@ -157,16 +163,41 @@ class BackgroundHistoryOptions(config_entries.OptionsFlowWithReload):
         entry = self.config_entry
         if "owner" not in entry.data or entry.data["model"] == DRIVER_ONLY:
             return self.async_abort(reason="history_direct_only")
+        owner = entry.data["owner"]
+        viewers = {
+            user.id: user.name or "Home Assistant user"
+            for user in await self.hass.auth.async_get_users()
+            if user.is_active and not user.system_generated and user.id != owner
+        }
+        errors = {}
         if user_input is not None:
-            return self.async_create_entry(title="", data=user_input)
+            selected = user_input.get("viewers", [])
+            if set(selected).issubset(viewers):
+                return self.async_create_entry(
+                    title="", data={**user_input, "viewers": sorted(set(selected))}
+                )
+            errors["base"] = "invalid_viewers"
+        existing = entry.options.get("viewers", entry.data["viewers"])
         return self.async_show_form(
             step_id="init",
+            errors=errors,
             data_schema=vol.Schema(
                 {
                     vol.Required(
                         "background_history",
                         default=entry.options.get("background_history", False),
-                    ): selector.BooleanSelector()
+                    ): selector.BooleanSelector(),
+                    vol.Optional(
+                        "viewers", default=[uid for uid in existing if uid in viewers]
+                    ): selector.SelectSelector(
+                        {
+                            "multiple": True,
+                            "options": [
+                                {"value": uid, "label": name}
+                                for uid, name in viewers.items()
+                            ],
+                        }
+                    ),
                 }
             ),
         )

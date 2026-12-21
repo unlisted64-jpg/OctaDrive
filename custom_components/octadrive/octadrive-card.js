@@ -118,6 +118,44 @@ class OctaDriveGarage extends HTMLElement {
     return response.json();
   }
 
+  async pairDevice(car, action) {
+    if (this.editing || location.protocol !== "https:") return;
+    this.editing = true;
+    const seq = ++this.sequence;
+    try {
+      const request = { action };
+      if (action === "pair_code" && !window.confirm(
+        "Allow one more device on your own Home Assistant account to use your MG controls and location for 24 hours? Only enter the code on your own device."
+      )) return;
+      if (action === "unpair" && !window.confirm("Remove the paired device and cancel any pending code?")) return;
+      if (action === "pair_device") {
+        const code = window.prompt("Enter the 10-digit code shown on the device that connected MG for "+car.model+".");
+        if (code == null) return;
+        request.code = code.replace(/\s/g,"");
+        if (!/^\d{10}$/.test(request.code)) return window.alert("Enter all 10 digits.");
+      }
+      if (seq !== this.sequence) return;
+      const result = await this.post(request);
+      if (seq !== this.sequence) return;
+      if (action === "pair_code" && result.status === "pair_code" && /^\d{10}$/.test(result.code)) {
+        window.alert("On your other device go to Account → Manage profiles → Enter pairing code.\n\n"+
+          result.code.slice(0,5)+" "+result.code.slice(5)+"\n\nOne use within two minutes. Never share this code.");
+      } else if (result.status !== "updated") {
+        window.alert("Pairing failed. Check both devices use the same Home Assistant account and request a new code.");
+      } else {
+        this.details = null;
+        this.dispatchEvent(new CustomEvent("garage-updated"));
+      }
+    } catch {
+      window.alert("Could not check pairing. Refresh your garage.");
+    } finally {
+      if (seq === this.sequence) {
+        this.editing = false;
+        await this.refresh();
+      }
+    }
+  }
+
   connectionPanel(section, car, add) {
     const labels = {
       disconnected: "MG account disconnected",
@@ -127,6 +165,16 @@ class OctaDriveGarage extends HTMLElement {
     };
     add(section, "p", labels[car.connection] || "No connection");
     if (car.controlReason) add(section, "p", car.controlReason);
+    if (car.owner && car.pairMode === "primary") {
+      add(section,"p","Pair a second device on this Home Assistant login for 24 hours. For another driver, use vehicle sharing.");
+      add(section,"button","Get pairing code").onclick=()=>this.pairDevice(car,"pair_code");
+      if (car.paired) add(section,"button","Remove paired device").onclick=()=>this.pairDevice(car,"unpair");
+    } else if (car.owner && car.pairMode === "enter") {
+      add(section,"button","Enter pairing code").onclick=()=>this.pairDevice(car,"pair_device");
+    } else if (car.pairMode === "paired") {
+      add(section,"p","Paired device. Manage sharing on the device that connected MG.");
+    }
+    if (car.access) add(section,"p",car.access==="vehicle"?"Shared controls and vehicle reports. MG must also allow each request.":"Door access only.");
     if (typeof car.historyEnabled==="boolean")
       add(section,"p",car.historyEnabled?"Background history · "+car.historyStatus:"Background history is off in this profile’s integration options.");
     if (car.drivers) {
@@ -134,7 +182,11 @@ class OctaDriveGarage extends HTMLElement {
         () => this.doorAction(car, null, car.paused ? "resume" : "pause");
     }
     if (car.drivers && !car.paused) {
-      add(section, "p", "Who can lock and unlock this car?");
+      add(section, "p", "Share this vehicle with another driver");
+      const scope=add(section,"select");
+      scope.setAttribute("aria-label","Vehicle permissions");
+      add(scope,"option","Doors only").value="doors";
+      add(scope,"option","All supported controls, reports and location").value="vehicle";
       const minutes=add(section,"select");
       minutes.setAttribute("aria-label","Duration of new door grants");
       for (const n of [15,30,60,1440]) {
@@ -143,11 +195,13 @@ class OctaDriveGarage extends HTMLElement {
         option.selected=n===60;
       }
       for (const driver of car.drivers) {
+        if (driver.self) continue;
         const row = add(section, "div");
-        add(row, "span", driver.name);
-        add(row, "button", driver.allowed ? "Revoke access" : "Allow door access").onclick =
-          () => this.doorAction(car, driver, null, {minutes:Number(minutes.value)});
+        add(row, "span", driver.name+(driver.allowed?(driver.scope==="vehicle"?" · Full vehicle access":" · Doors only"):""));
+        add(row, "button", driver.allowed ? "Revoke access" : "Grant access").onclick =
+          () => this.doorAction(car, driver, null, {minutes:Number(minutes.value),scope:scope.value});
       }
+      if (!car.drivers.some(d=>!d.self)) add(section,"small","Add the other Home Assistant user as a viewer in the direct profile first.");
     }
     if (car.doors) {
       const row = add(section, "div");
@@ -289,7 +343,9 @@ class OctaDriveGarage extends HTMLElement {
         result = await send(door, {});
       } else if (driver) {
         const question = driver.allowed
-          ? "Revoke door controls for " + driver.name + " on " + car.model + "?"
+          ? "Revoke vehicle access for " + driver.name + " on " + car.model + "?"
+          : options.scope==="vehicle"
+          ? "Give "+driver.name+" access to "+car.model+" for "+options.minutes+" minutes? This includes unlocking, precise location, climate, windows, charging and schedules. Changes to schedules can outlast access. MG sharing is also required."
           : "Allow " +
             driver.name +
             " to physically lock and unlock " +
@@ -327,6 +383,7 @@ class OctaDriveGarage extends HTMLElement {
       if (result.status === "reported") {
         if (this.details?.target!==car.target) this.details={target:car.target};
         this.details[door]={...result,expires:Date.now()+300000};
+        this.onVehicleReport?.(car,door,result);
         this.expireReports();
         return;
       }
@@ -411,7 +468,7 @@ class OctaDriveGarage extends HTMLElement {
       add(section, "h3", car.model);
       if (car.connection) this.connectionPanel(section, car, add);
       if (car.driverOnly) continue;
-      const cached=car.target && car.target===this.details?.target && car.drivers && !car.paused ? this.details : null;
+      const cached=car.target && car.target===this.details?.target && car.commands && !car.paused ? this.details : null;
       const report=key=>cached?.[key]?.expires>Date.now() && car.commands?.includes(key)?cached[key]:null;
       const details=report("read_details"), charging=report("read_charge");
       if (details) {
@@ -422,12 +479,15 @@ class OctaDriveGarage extends HTMLElement {
       }
       const units={outside:" °C",voltage:" V",odometer:" km",journeyKm:" km",todayKm:" km",sinceChargeKm:" km",
         chargeTarget:"%",packCurrent:" A",packPower:" kW",packVoltage:" V",chargeMinutes:" min"};
-      for (const data of [details,charging]) {
+      const extra = Object.fromEntries(Object.entries(car.readings || {}).filter(
+        ([key])=>!details?.readings?.[key] && !charging?.readings?.[key]
+      ));
+      for (const data of [details,charging,{readings:extra}]) {
         if (!data) continue;
         for (const [key,item] of Object.entries(data.readings||{})) {
           if (["battery","range","cabin","charging","locked"].includes(key)) continue;
           const row=add(section,"div");
-          row.setAttribute("data-expiry",String(data.expires));
+          if (data.expires) row.setAttribute("data-expiry",String(data.expires));
           const name=key.replace(/Km$/,"").replace(/[A-Z]/g,c=>" "+c.toLowerCase());
           add(row,"span",name[0].toUpperCase()+name.slice(1));
           const value=typeof item.value==="boolean" ?
