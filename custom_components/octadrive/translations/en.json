@@ -51,10 +51,10 @@
     "step": {
       "init": {
         "title": "Vehicle sharing and background history",
-        "description": "Viewers see the saved status. Grant control separately in Manage profiles. Background recording checks saved MG reports every ten minutes when connected and keeps up to 90 days of observations for the owner. Saving reloads the profile and requires reconnecting MG.",
+        "description": "Viewers see the saved status. Grant control separately in Manage profiles. Background recording checks saved MG reports every ten minutes when connected and keeps up to 90 days of observations for the owner. Saving reloads the profile and clears temporary grants. A saved MG login reconnects automatically if still valid.",
         "data": {
           "viewers": "Other Home Assistant users who can view this car",
-          "background_history": "Record charging and distance in the background"
+          "background_history": "Record charging, distance and tyre pressures in the background"
         }
       }
     },
