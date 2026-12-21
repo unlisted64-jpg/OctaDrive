@@ -50,13 +50,15 @@
   "options": {
     "step": {
       "init": {
-        "title": "Background vehicle history",
-        "description": "Home Assistant checks cached MG reports every ten minutes while the MG connection is active. Charging stops and odometer changes are stored locally for up to 90 days and shown only to the profile owner. Changing this setting reloads the profile and requires reconnecting MG iSMART.",
+        "title": "Vehicle sharing and background history",
+        "description": "Viewers see the saved status. Grant control separately in Manage profiles. Background recording checks saved MG reports every ten minutes when connected and keeps up to 90 days of observations for the owner. Saving reloads the profile and requires reconnecting MG.",
         "data": {
+          "viewers": "Other Home Assistant users who can view this car",
           "background_history": "Record charging and distance in the background"
         }
       }
     },
+    "error": {"invalid_viewers": "Select active Home Assistant users."},
     "abort": {
       "history_direct_only": "Background history is available for direct vehicle profiles."
     }
